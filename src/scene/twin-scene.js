@@ -258,7 +258,7 @@ export class TwinScene {
       const line = this.lineBox.appendChild(document.createElementNS(SVG, 'line')), dot = this.lineBox.appendChild(document.createElementNS(SVG, 'circle'));
       dot.setAttribute('r', 2.4);
       const o = this.cfg.objects.find(x => x.id === l.id);
-      const dy = o && (o.type === 'house') ? -46 : -34;
+      const dy = o && (o.type === 'house') ? -52 : -30;
       this.labels.push({ ...l, el, line, dot, dx: 0, dy, cap: el.querySelector('.cap'), b: el.querySelector('b'), u: el.querySelector('u'), i: el.querySelector('i') });
     }
   }
@@ -481,7 +481,7 @@ export class TwinScene {
     // nearer labels first; a label that would cover one already placed moves up (or down at the top edge)
     const order = this.labels.filter(l => !l.hidden).map(l => { tmp.copy(l.pos).applyMatrix4(this.world.matrixWorld).project(this.cam); return { l, ax: (tmp.x * .5 + .5) * w, ay: (-tmp.y * .5 + .5) * h, z: tmp.z }; }).sort((a, b) => a.z - b.z);
     for (const { l, ax, ay } of order) {
-      const hw = (l.w || (l.w = l.el.offsetWidth)) / 2 + 4, hh = (l.h || (l.h = l.el.offsetHeight)) / 2 + 3, lx = Math.min(w - hw, Math.max(hw, ax + l.dx * k));
+      const hw = (l.w || (l.w = l.el.offsetWidth)) / 2 + 4, hh = (l.h || (l.h = l.el.offsetHeight)) / 2 + 7, lx = Math.min(w - hw, Math.max(hw, ax + (22 + hw) * k));
       const free = y => !placed.some(r => Math.abs(r.x - lx) < r.hw + hw && Math.abs(r.y - y) < r.hh + hh);
       const y0 = Math.max(hh + 4, ay + l.dy * k), hit = placed.find(r => Math.abs(r.x - lx) < r.hw + hw && Math.abs(r.y - y0) < r.hh + hh);
       // the wanted place, else just above or below the label in the way; with no room the label waits for a better view
@@ -494,7 +494,7 @@ export class TwinScene {
       const sig = Math.round(ax * 2) + '|' + Math.round(ay * 2) + '|' + Math.round(lx * 2) + '|' + Math.round(ly * 2);
       if (l.sig === sig) continue; l.sig = sig;
       l.el.style.transform = `translate(${Math.round(lx - (l.w || 0) / 2)}px, ${Math.round(ly - (l.h || (l.h = l.el.offsetHeight)) / 2)}px)`;
-      l.line.setAttribute('x1', ax); l.line.setAttribute('y1', ay); l.line.setAttribute('x2', lx); l.line.setAttribute('y2', ly); l.dot.setAttribute('cx', ax); l.dot.setAttribute('cy', ay);
+      l.line.setAttribute('x1', ax); l.line.setAttribute('y1', ay); l.line.setAttribute('x2', lx - hw + 1); l.line.setAttribute('y2', ly - hh + 13); l.dot.setAttribute('cx', ax); l.dot.setAttribute('cy', ay);
     }
   }
 

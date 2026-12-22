@@ -24,7 +24,7 @@ export class PowerTwinCard extends HTMLElement {
   static getConfigElement() { return document.createElement('power-twin-card-editor'); }
   static getStubConfig(hass) {
     const g = guessEntities(hass), de = lang({}, hass) === 'de';
-    return { title: de ? 'Zuhause' : 'Home', ...(g.weather ? { weather: g.weather } : {}), scene: sampleScene({ de, pv: g.pv, grid: g.grid, bat: g.bat, soc: g.soc }), menu: [] };
+    return { ...(g.weather ? { weather: g.weather } : {}), scene: sampleScene({ de, pv: g.pv, grid: g.grid, bat: g.bat, soc: g.soc }), menu: [] };
   }
 
   constructor() { super(); this.attachShadow({ mode: 'open' }); }
@@ -109,6 +109,7 @@ export class PowerTwinCard extends HTMLElement {
     this._head(); this._rail(); this._renderMenu();
   }
   _label(o, v, bal) {
+    if (o.label === false) return null;
     const t = this._t, l = this._l, name = o.name || t(o.type === 'house' ? 'home' : o.type);
     const color = hex(FLOW_COLORS[o.type] || 0xe2e8f0);
     if (o.type === 'house') {
@@ -127,13 +128,16 @@ export class PowerTwinCard extends HTMLElement {
   _head() {
     if (!this.$) return;
     const c = this._config, t = this._t;
-    this.$('.brand h1').textContent = c.title ?? 'Power Twin';
-    const d = new Date(), l = this._l === 'de' ? 'de-DE' : 'en-US';
-    this.$('.brand .sub').textContent = d.toLocaleDateString(l, { weekday: 'long', day: 'numeric', month: 'long' });
+    // title, date, clock and weather line are all optional; a box without content is not shown
+    const hd = c.header || {}, d = new Date(), l = this._l === 'de' ? 'de-DE' : 'en-US';
+    this.$('.brand h1').textContent = c.title || ''; this.$('.brand h1').hidden = !c.title;
+    this.$('.brand .sub').textContent = hd.date ? d.toLocaleDateString(l, { weekday: 'long', day: 'numeric', month: 'long' }) : ''; this.$('.brand .sub').hidden = !hd.date;
     this._clock();
     const w = this._hass && c.weather && this._hass.states[c.weather];
-    this.$('.clock .w').textContent = w ? `${w.attributes.temperature ?? ''}${w.attributes.temperature_unit || '°'}  ${this._hass.formatEntityState ? this._hass.formatEntityState(w) : w.state}` : '';
-    this.$('.brand').hidden = c.title === '';
+    this.$('.clock .w').textContent = hd.weather && w ? `${w.attributes.temperature ?? ''}${w.attributes.temperature_unit || '°'}  ${this._hass.formatEntityState ? this._hass.formatEntityState(w) : w.state}` : '';
+    this.$('.clock .w').hidden = !(hd.weather && w); this.$('.clock .t').hidden = !hd.clock;
+    this.$('.brand').hidden = !c.title && !hd.date; this.$('.clock').hidden = !hd.clock && !(hd.weather && w);
+    this.$('ha-card').classList.toggle('nobrand', this.$('.brand').hidden);
     if (!(c.scene && c.scene.objects && c.scene.objects.length) && !this.$('.hint')) {
       const hEl = document.createElement('div'); hEl.className = 'hint glass'; hEl.textContent = t('configure'); this.$('ha-card').appendChild(hEl);
     } else if (c.scene && c.scene.objects && c.scene.objects.length && this.$('.hint')) this.$('.hint').remove();

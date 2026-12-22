@@ -65,7 +65,9 @@ export class PowerTwinCardEditor extends HTMLElement {
       { key: 'language', label: t('language'), type: 'select', options: [['auto', t('auto')], ['en', 'English'], ['de', 'Deutsch']], def: 'auto' },
       { key: 'quality', label: t('quality'), type: 'select', options: [['auto', t('q_auto')], ['low', t('q_low')], ['high', t('q_high')]], def: 'auto' },
       { key: 'height', label: t('height'), type: 'text', placeholder: 'calc(100vh - 72px)' },
-    ], c, this._hass, (k, v) => { setPath(c, k, v === 'auto' && (k === 'language' || k === 'quality') ? '' : v); this.emit(); if (k === 'language') this.render(); });
+      { type: 'heading', label: t('h_head') },
+      { key: 'header.date', label: t('h_date'), type: 'bool' }, { key: 'header.clock', label: t('h_clock'), type: 'bool' }, { key: 'header.weather', label: t('h_weather'), type: 'bool' },
+    ], c, this._hass, (k, v) => { setPath(c, k, v === false || (v === 'auto' && (k === 'language' || k === 'quality')) ? '' : v); if (c.header && !Object.keys(c.header).length) delete c.header; this.emit(); if (k === 'language') this.render(); });
   }
   listEditor(pane, key, item, schemaOf, newItem) {
     const t = this.t, c = this._config, arr = c[key] = Array.isArray(c[key]) ? c[key] : [];

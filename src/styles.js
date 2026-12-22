@@ -2,17 +2,20 @@ export const SCENE_CSS = `
 .pt-stage { position: absolute; inset: 0; overflow: hidden; touch-action: none; }
 .pt-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .pt-lines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.pt-lines line { stroke: rgba(255,255,255,.55); stroke-width: 1; }
+.pt-lines line { stroke: rgba(255,255,255,.7); stroke-width: 1; }
 .pt-labels { position: absolute; inset: 0; pointer-events: none; }
-.pt-lab { position: absolute; left: 0; top: 0; pointer-events: auto; cursor: pointer; padding: 5px 9px 6px; border-radius: 10px;
-  background: rgba(12,16,28,.62); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); color: #fff; font: 500 11px/1.2 var(--pt-font);
-  border: 1px solid rgba(255,255,255,.12); box-shadow: 0 4px 14px rgba(0,0,0,.25); white-space: nowrap; border-left: 3px solid var(--c, #fff); }
-.pt-lab .cap { display: block; opacity: .7; font-size: 10px; letter-spacing: .02em; }
-.pt-lab .val b { font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
-.pt-lab .val u { text-decoration: none; margin-left: 2px; opacity: .8; }
-.pt-lab .val i { font-style: normal; margin-left: 6px; opacity: .7; }
-.pt-lab.off { opacity: .55; }
-.pt-lab.sel { outline: 2px solid #38bdf8; }
+/* values stand free over the picture: small caption, large light figure, a hairline to the object */
+.pt-lab { position: absolute; left: 0; top: 0; pointer-events: auto; cursor: pointer; color: #fff; font: 500 11px/1.2 var(--pt-font); white-space: nowrap;
+  text-shadow: 0 0 2px rgba(6,10,20,.9), 0 1px 3px rgba(6,10,20,.75), 0 0 12px rgba(6,10,20,.45); }
+.pt-lab::before { content: ''; position: absolute; inset: -14px -26px -14px -20px; z-index: -1; pointer-events: none; border-radius: 50%;
+  background: radial-gradient(ellipse closest-side, rgba(6,10,20,.62) 0%, rgba(6,10,20,.46) 45%, rgba(6,10,20,.2) 75%, rgba(6,10,20,0) 100%); }
+.pt-lab .cap { display: block; font-size: 10px; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; opacity: .78; }
+.pt-lab .val { line-height: 1.05; margin-top: 1px; }
+.pt-lab .val b { font-size: 26px; font-weight: 300; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+.pt-lab .val u { text-decoration: none; margin-left: 4px; font-size: 13px; opacity: .8; }
+.pt-lab .val i { display: block; font-style: normal; font-size: 10.5px; opacity: .72; margin-top: 2px; } .pt-lab .val i:empty { display: none; }
+.pt-lab.off { opacity: .6; }
+.pt-lab.sel { outline: 2px solid #38bdf8; outline-offset: 5px; border-radius: 6px; }
 .pt-fog, .pt-flash { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .6s; }
 .pt-flash { background: #eef4ff; transition: none; }
 `;
@@ -40,12 +43,13 @@ ${SCENE_CSS}
 .row { display: flex; align-items: center; gap: 10px; padding: 7px 9px; border-radius: 11px; cursor: pointer; color: var(--dim); }
 .row:hover { background: rgba(255,255,255,.06); }
 .row.on { color: var(--txt); }
-.row .ic { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; background: rgba(255,255,255,.07); color: var(--c); }
-.row.on .ic { background: color-mix(in srgb, var(--c) 22%, transparent); }
+.row .ic { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; background: rgba(255,255,255,.06); color: var(--dim); }
+.row.on .ic { background: rgba(255,255,255,.12); color: var(--txt); }
 .row .tx { display: flex; flex-direction: column; min-width: 0; }
-.row .tx b { font-size: 15px; font-variant-numeric: tabular-nums; color: var(--txt); }
+.row .tx b { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--txt); }
 .row .tx span { font-size: 11px; }
-.share { display: flex; height: 5px; border-radius: 3px; overflow: hidden; margin: 2px 9px 6px; background: rgba(255,255,255,.08); }
+.nobrand .rail { top: 12px; }
+.share { display: flex; height: 4px; border-radius: 3px; overflow: hidden; margin: 2px 9px 6px; background: rgba(255,255,255,.08); }
 .share i { display: block; transition: flex-grow .8s; }
 .menu { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); display: flex; gap: 4px; padding: 6px; max-width: calc(100% - 24px); overflow-x: auto; scrollbar-width: none; }
 .menu.pos-left { left: 12px; transform: none; } .menu.pos-right { left: auto; right: 12px; transform: none; }

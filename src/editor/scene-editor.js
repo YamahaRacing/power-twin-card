@@ -168,7 +168,7 @@ export class PtSceneEditor extends HTMLElement {
     const sig = JSON.stringify(v); if (sig === this._vsig) return; this._vsig = sig; this.twin.setValues(v);
   }
   previewLabel(o) {
-    if (['tree', 'hedge', 'path', 'area'].includes(o.type)) return null;
+    if (['tree', 'hedge', 'path', 'area'].includes(o.type) || o.label === false) return null;
     const t = this.t, h = this._hass, st = o.entity && h && h.states[o.entity];
     return { name: o.name || t('t_' + o.type), value: st ? fmtW(watts(st) || 0, this.uiLang) : '', color: this.sel === o.id ? '#38bdf8' : '#fff' };
   }
@@ -453,7 +453,10 @@ export class PtSceneEditor extends HTMLElement {
       <button class="ib" data-dup="1" title="${esc(t('duplicate'))}" aria-label="${esc(t('duplicate'))}">${svgIcon('copy')}</button><button class="ib danger" data-del="1" title="${esc(t('remove'))}" aria-label="${esc(t('remove'))}">${svgIcon('trash')}</button>`;
     head.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.del) this.remove(o.id); else if (b.dataset.dup) this.duplicate(o.id); else if (b.dataset.back) this.select(null); };
     if (this._fobj !== raw.id) { this._fobj = raw.id; this.fsel = null; this.fside = 'front'; }
-    for (const [id, fields] of this.schema(o)) {
+    const sch = this.schema(o);
+    // every object that can carry a value gets a switch for its label in the picture
+    if (['house', 'building', 'carport', 'pv', 'battery', 'grid', 'heatpump', 'wallbox'].includes(o.type)) { const g = sch.find(x => x[0] === 'sec_general'); if (g && g[1]) g[1].push({ key: 'label', label: t('show_label'), type: 'bool', def: true }); }
+    for (const [id, fields] of sch) {
       const f = document.createElement('div'); this.section(box, id, t(id)).appendChild(f);
       if (!fields) { this.facade(f, raw); continue; }
       renderFields(f, fields, raw, this._hass, (k, v, fd) => {

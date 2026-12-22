@@ -77,7 +77,11 @@ fills the screen height; set `height` to change that.
 
 ```yaml
 type: custom:power-twin-card
-title: Home              # "" hides the header
+title: Home              # optional, shown top left
+header:                  # all optional and off by default
+  date: true             # date under the title
+  clock: true            # clock top right
+  weather: true          # temperature and weather under the clock
 weather: weather.home    # optional: clouds, rain, snow, temperature
 language: en             # en | de (default: HA language)
 quality: auto            # auto | low | high
@@ -148,7 +152,7 @@ Units W, kW and MW are converted automatically.
 
 ### Scene objects
 
-Every object has `type`, `id` (unique) and, except polylines, `x`, `z` and `rot`.
+Every object has `type`, `id` (unique) and, except polylines, `x`, `z` and `rot`. Objects that show a value also take `label: false`, which hides their label in the picture (handy for house and grid when the balance rail already shows them).
 
 | Type | Main options |
 |------|--------------|

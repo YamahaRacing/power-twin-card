@@ -7,7 +7,7 @@ export function demoConfig(lang) {
   bind('pv_carport', 'sensor.demo_pv_carport'); bind('pv_field', 'sensor.demo_pv_ground');
   bind('heatpump', 'sensor.demo_heatpump_power'); bind('wallbox', 'sensor.demo_wallbox_power');
   return {
-    type: 'custom:power-twin-card', title: de ? 'Zuhause' : 'Home', weather: 'weather.demo', language: lang,
+    type: 'custom:power-twin-card', title: de ? 'Zuhause' : 'Home', weather: 'weather.demo', language: lang, header: { date: true, clock: true, weather: true },
     scene,
     // icons are built-in names here because the demo page has no <ha-icon>; in Home Assistant use mdi:… names
     menu: [

@@ -45,6 +45,9 @@ export class PowerTwinCard extends HTMLElement {
     this._update();
   }
   get hass() { return this._hass; }
+  /** Set by Home Assistant while the dashboard is edited: the card gets shorter so the Edit bar below it stays in reach. */
+  set editMode(v) { this._edit = !!v; this.toggleAttribute('edit', this._edit); }
+  get editMode() { return !!this._edit; }
   getCardSize() { return 12; }
   getGridOptions() { return { columns: 'full', rows: 8, min_rows: 6 }; }
   connectedCallback() { if (this._twin) this._twin.start(); this._tick = setInterval(() => this._clock(), 10000); this._clock(); }

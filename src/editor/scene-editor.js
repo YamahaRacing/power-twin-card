@@ -98,7 +98,7 @@ export class PtSceneEditor extends HTMLElement {
     if (this._scene) { this.fitView(); this.draw(); this.renderProps(); this.previewNow(); }
     this.syncBar(); this.twin.start();
   }
-  disconnectedCallback() { if (this.twin) this.twin.stop(); }
+  disconnectedCallback() { if (this._overlay) this.toggleFull(); if (this.twin) this.twin.stop(); }
 
   // --------------------------------------------------------------- tool bar
   act(a) {
@@ -611,14 +611,13 @@ export class PtSceneEditor extends HTMLElement {
 
   // --------------------------------------------------------------- full screen (the HA dialog is narrow)
   toggleFull() {
-    if (!this._overlay) {
-      this._home = { parent: this.parentNode, next: this.nextSibling };
-      const ov = this._overlay = document.createElement('div');
-      Object.assign(ov.style, { position: 'fixed', inset: '0', zIndex: '9999', background: 'var(--primary-background-color, #eef1f5)', padding: '12px', boxSizing: 'border-box' });
-      document.body.appendChild(ov); ov.appendChild(this); this.classList.add('full');
-    } else {
-      const { parent, next } = this._home; parent.insertBefore(this, next); this._overlay.remove(); this._overlay = null; this.classList.remove('full');
-    }
+    // Home Assistant's dialog sits in the browser's top layer, so the editor stays where it is and joins that layer as a popover
+    const on = !this._overlay;
+    this._overlay = on; this.classList.toggle('full', on);
+    try {
+      if (on) { this.setAttribute('popover', 'manual'); this.showPopover && this.showPopover(); }
+      else { if (this.matches(':popover-open')) this.hidePopover(); this.removeAttribute('popover'); }
+    } catch (e) { /* no popover support: fixed positioning alone */ }
     this.syncBar();
     requestAnimationFrame(() => { this.root.classList.toggle('wide', this.root.clientWidth >= 900); this.fitView(); this.draw(); if (this.twin && this.mode !== 'plan') this.twin.start(); });
   }
@@ -629,7 +628,8 @@ const CSS = `
   --tx: var(--primary-text-color, #17202e); --tx2: var(--secondary-text-color, #64708a); --soft: color-mix(in srgb, var(--tx) 6%, transparent); --acs: color-mix(in srgb, var(--ac) 13%, transparent);
   --sh: 0 1px 2px rgba(15, 23, 42, .06), 0 4px 14px rgba(15, 23, 42, .06);
   color: var(--tx); font-family: var(--paper-font-body1_-_font-family, system-ui, -apple-system, 'Segoe UI', sans-serif); font-size: 13px; --pt-font: inherit; }
-:host(.full) { height: 100%; }
+:host(.full) { position: fixed; inset: 0; z-index: 9999; width: 100vw; height: 100vh; max-width: none; max-height: none; margin: 0; border: 0; padding: 12px; box-sizing: border-box; overflow: hidden;
+  background: var(--primary-background-color, #eef1f5); color: var(--tx); }
 * { box-sizing: border-box; }
 button { font: inherit; color: inherit; }
 .ico { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; flex: none; }

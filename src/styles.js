@@ -24,7 +24,8 @@ export const CARD_CSS = `
 ha-card { display: block; container-type: size; position: relative; overflow: hidden; height: var(--pt-height, calc(100vh - var(--header-height, 56px) - 16px)); min-height: 420px;
   background: #0b1020; color: var(--txt); font-family: var(--pt-font); border-radius: var(--ha-card-border-radius, 12px); }
 .ico { width: 1.25em; height: 1.25em; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
-ha-icon.ico { --mdc-icon-size: 1.25em; display: inline-flex; }
+ha-icon.ico { --mdc-icon-size: 1.25em; display: inline-flex; stroke: none; }
+:host([edit]) ha-card { height: calc(var(--pt-height, calc(100vh - var(--header-height, 56px) - 16px)) - 112px); }
 ${SCENE_CSS}
 .glass { background: var(--glass); backdrop-filter: blur(14px) saturate(1.3); -webkit-backdrop-filter: blur(14px) saturate(1.3); border: 1px solid var(--line); border-radius: 16px; }
 .top { position: absolute; left: 12px; right: 12px; top: 12px; display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; pointer-events: none; }
@@ -35,7 +36,7 @@ ${SCENE_CSS}
 .clock { padding: 8px 14px; text-align: right; }
 .clock .t { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .clock .w { font-size: 12px; color: var(--dim); }
-.rail { position: absolute; left: 12px; top: 84px; width: 188px; padding: 6px; display: flex; flex-direction: column; gap: 4px; }
+.rail { position: absolute; left: 12px; top: 92px; width: 188px; padding: 6px; display: flex; flex-direction: column; gap: 4px; }
 .row { display: flex; align-items: center; gap: 10px; padding: 7px 9px; border-radius: 11px; cursor: pointer; color: var(--dim); }
 .row:hover { background: rgba(255,255,255,.06); }
 .row.on { color: var(--txt); }

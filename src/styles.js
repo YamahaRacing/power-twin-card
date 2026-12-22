@@ -28,18 +28,20 @@ ha-card { display: block; container-type: size; position: relative; overflow: hi
   background: #0b1020; color: var(--txt); font-family: var(--pt-font); border-radius: var(--ha-card-border-radius, 12px); }
 .ico { width: 1.25em; height: 1.25em; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 ha-icon.ico { --mdc-icon-size: 1.25em; display: inline-flex; stroke: none; }
-:host([edit]) ha-card { height: calc(var(--pt-height, calc(100vh - var(--header-height, 56px) - 16px)) - 112px); }
+:host([dialog]) ha-card { height: min(58vh, 560px); min-height: 300px; }
+:host([edit]:not([dialog])) ha-card { height: calc(var(--pt-height, calc(100vh - var(--header-height, 56px) - 16px)) - 112px); }
 ${SCENE_CSS}
-.glass { background: var(--glass); backdrop-filter: blur(14px) saturate(1.3); -webkit-backdrop-filter: blur(14px) saturate(1.3); border: 1px solid var(--line); border-radius: 16px; }
+.glass { background: var(--glass); backdrop-filter: blur(14px) saturate(1.3); -webkit-backdrop-filter: blur(14px) saturate(1.3); border: 0; border-radius: 16px; box-shadow: 0 8px 26px rgba(4,8,18,.22); }
 .top { position: absolute; left: 12px; right: 12px; top: 12px; display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; pointer-events: none; }
 .top > * { pointer-events: auto; }
-.brand { padding: 10px 14px; }
+.brand { padding: 10px 14px; width: 188px; box-sizing: border-box; overflow: hidden; }
+.brand h1, .brand .sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .brand h1 { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: .01em; }
 .brand .sub { font-size: 12px; color: var(--dim); margin-top: 2px; }
 .clock { padding: 8px 14px; text-align: right; }
 .clock .t { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .clock .w { font-size: 12px; color: var(--dim); }
-.rail { position: absolute; left: 12px; top: 92px; width: 188px; padding: 6px; display: flex; flex-direction: column; gap: 4px; }
+.rail { position: absolute; left: 12px; top: 92px; width: 188px; box-sizing: border-box; padding: 6px; display: flex; flex-direction: column; gap: 4px; }
 .row { display: flex; align-items: center; gap: 10px; padding: 7px 9px; border-radius: 11px; cursor: pointer; color: var(--dim); }
 .row:hover { background: rgba(255,255,255,.06); }
 .row.on { color: var(--txt); }
@@ -64,11 +66,11 @@ ${SCENE_CSS}
 .row:not([data-ent]) { cursor: default; } .row:not([data-ent]):hover { background: none; }
 .hint { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 14px 18px; text-align: center; color: var(--dim); }
 @container (max-width: 640px) {
-  .rail { top: auto; bottom: 84px; left: 12px; right: 12px; width: auto; flex-direction: row; overflow-x: auto; padding: 4px; scrollbar-width: none; }
+  .rail { top: auto; bottom: calc(22px + var(--pt-menu-h, 62px)); left: 12px; right: 12px; width: auto; flex-direction: row; overflow-x: auto; padding: 4px; scrollbar-width: none; }
   .rail .share { display: none; }
   .row { padding: 5px 7px; gap: 7px; flex: none; } .row .ic { width: 26px; height: 26px; }
   .brand h1 { font-size: 16px; } .clock .t { font-size: 18px; }
   .nomenu .rail { bottom: 12px; }
-  ha-card:has(.menu.size-s) .rail { bottom: 72px; } ha-card:has(.menu.size-l) .rail { bottom: 108px; }
+  .brand { width: auto; max-width: 60%; }
 }
 `;

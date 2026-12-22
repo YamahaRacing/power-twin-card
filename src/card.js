@@ -50,7 +50,14 @@ export class PowerTwinCard extends HTMLElement {
   get editMode() { return !!this._edit; }
   getCardSize() { return 12; }
   getGridOptions() { return { columns: 'full', rows: 8, min_rows: 6 }; }
-  connectedCallback() { if (this._twin) this._twin.start(); this._tick = setInterval(() => this._clock(), 10000); this._clock(); }
+  connectedCallback() {
+    // inside Home Assistant's card dialog the preview pane is short: the card must not be taller than it
+    let n = this, dlg = false;
+    for (let i = 0; n && i < 40; i++) { if (n.localName === 'hui-dialog-edit-card' || n.localName === 'hui-card-preview') { dlg = true; break; } n = n.parentNode || n.host; }
+    this.toggleAttribute('dialog', dlg);
+    this._connected();
+  }
+  _connected() { if (this._twin) this._twin.start(); this._tick = setInterval(() => this._clock(), 10000); this._clock(); }
   disconnectedCallback() { if (this._twin) this._twin.stop(); clearInterval(this._tick); }
 
   get _l() { return lang(this._config, this._hass); }
@@ -80,6 +87,9 @@ export class PowerTwinCard extends HTMLElement {
     // pause rendering while the card is off screen
     this._io = new IntersectionObserver(es => { for (const e of es) e.isIntersecting && this.isConnected ? this._twin.start() : this._twin.stop(); });
     this._io.observe(this);
+    // the rail of the narrow layout sits above the menu, whatever its height
+    this._ro = new ResizeObserver(() => { const m = this.$('.menu'); this.style.setProperty('--pt-menu-h', (m.hidden ? 0 : m.offsetHeight) + 'px'); });
+    this._ro.observe(this.$('.menu'));
   }
 
   _scene() { return normScene(this._config.scene); }

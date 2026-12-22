@@ -1,7 +1,7 @@
 // Builds the 3D world from a normalised scene config (see model.js). Everything is created inside one group so a
 // scene can be rebuilt (editor) or disposed without touching anything else.
 import * as THREE from 'three';
-import { FLOW_TYPES, MODULE, bounds, inPoly, footprint, toPlan } from './model.js';
+import { FLOW_TYPES, MODULE, bounds, inPoly, footprint, toPlan, autoOpenings } from './model.js';
 
 const RAD = Math.PI / 180;
 const G = .1;                                                       // height of flow lines above the ground
@@ -78,7 +78,7 @@ export function buildWorld(cfg, opt = {}) {
   // --------------------------------------------------------------- surfaces for paths and areas
   const SURF = { gravel: 0xb9b2a3, paving: 0xbdb9b0, asphalt: 0x53565b, sand: 0xcdb894, deck: 0xa8754a, water: 0x3b8fd0, meadow: 0x6fae55 };
   const surfMat = s => s === 'water'
-    ? new THREE.MeshStandardMaterial({ color: SURF.water, roughness: .08, metalness: .3, transparent: true, opacity: .85, envMap: opt.envTex || null })
+    ? new THREE.MeshStandardMaterial({ color: SURF.water, roughness: .1, metalness: .35, transparent: true, opacity: .92, side: THREE.DoubleSide, envMap: opt.envTex || null, envMapIntensity: .8 })
     : M(SURF[s] || SURF.paving, { side: THREE.DoubleSide, snow: .9 });
   function ribbon(pts, width, mat, y = .04) {
     const curve = pts.length > 2 ? new THREE.CatmullRomCurve3(pts.map(([x, z]) => new THREE.Vector3(x, y, z)), false, 'catmullrom', .3)
@@ -149,43 +149,52 @@ export function buildWorld(cfg, opt = {}) {
       if (along) for (const sd of [1, -1]) planes[sd > 0 ? 'front' : 'back'] = plane(new THREE.Vector3(0, y0 + H / 2 + .06, sd * half / 2), new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, Math.sin(ang), -sd * Math.cos(ang)), r * 2 + (W - r * 2) * .45, len);
       rh = H;
     }
-    // windows and door
-    const L = { front: w, back: w, left: d, right: d };
-    const place = (side, u, y, ww, hh, mat, isDoor) => {
-      const off = .02;
-      const sideN = { front: [0, 1], back: [0, -1], left: [-1, 0], right: [1, 0] }[side];
-      const along = side === 'front' || side === 'back';
-      const px = along ? (side === 'front' ? u : -u) : sideN[0] * (w / 2 + off), pz = along ? sideN[1] * (d / 2 + off) : (side === 'right' ? -u : u);
-      if (along) { if (!isDoor) box(ww + .22, hh + .22, .08, trim, g, px, y, pz - sideN[1] * .03); box(ww, hh, .1, mat, g, px, y, pz); }
-      else { if (!isDoor) box(.08, hh + .22, ww + .22, trim, g, px - sideN[0] * .03, y, pz); box(.1, hh, ww, mat, g, px, y, pz); }
+    // windows and doors: the object's own list, or spread automatically from the simple settings
+    const sideN = { front: [0, 1], back: [0, -1], left: [-1, 0], right: [1, 0] };
+    const fpos = (m, side, u, yc, off) => {
+      const n = sideN[side];
+      if (side === 'front' || side === 'back') m.position.set(side === 'front' ? u : -u, yc, n[1] * (d / 2 + off)); else m.position.set(n[0] * (w / 2 + off), yc, side === 'right' ? -u : u);
+      return m;
     };
-    const doorSide = o.door && o.door !== 'none' ? o.door : null;
-    for (const side of ['front', 'back', 'left', 'right']) {
-      const n = Math.max(0, Math.min(12, o.windows?.[side] | 0)), len = L[side];
-      for (let f = 0; f < floors; f++) {
-        let slots = n;
-        const hasDoor = f === 0 && side === doorSide;
-        if (hasDoor && o.door_type === 'garage') {
-          const gw = Math.min(len - .8, 2.6);
-          place(side, n ? -len / 2 + gw / 2 + .5 : 0, plinth + 1.1, gw, 2.2, M(0x8d949c, { metalness: .3, roughness: .5 }), true);
-          if (!n) continue;
-          slots = Math.max(0, n - 1);
-          for (let i = 0; i < slots; i++) place(side, -len / 2 + gw + 1 + (len - gw - 1) * (i + .5) / slots, plinth + f * 2.7 + 1.45, 1.1, 1.15, (i + f) % 2 ? winDim : winMat);
-          continue;
+    const fbox = (side, u, yc, ww, hh, th, mat, off = .02) => {
+      const along = side === 'front' || side === 'back';
+      return fpos(box(along ? ww : th, hh, along ? th : ww, mat, g, 0, 0, 0), side, u, yc, off);
+    };
+    const doorM = M(o.door_color || '#5d6b78'), garM = M(0xc9ced4, { metalness: .25, roughness: .5 }), grooveM = M(0x8f98a2), stepM = M(0x8a8782);
+    let entry = null;
+    (Array.isArray(o.openings) ? o.openings : autoOpenings(o)).forEach((p, i) => {
+      if (!p || !sideN[p.side]) return;
+      const s = p.side, ww = Math.max(.3, +p.w || 1), hh = Math.max(.3, +p.h || 1), u = +p.u || 0, y0 = plinth + (+p.y || 0), yc = y0 + hh / 2;
+      const glass = (i * 7 + s.length) % 3 ? winMat : winDim;
+      if (p.kind === 'door') {
+        if (p.type === 'garage') {
+          fbox(s, u, yc, ww + .16, hh + .08, .08, trim, -.01); fbox(s, u, yc, ww, hh, .1, garM);
+          const k = Math.max(2, Math.round(hh / .55)); for (let j = 1; j < k; j++) fbox(s, u, y0 + hh * j / k, ww, .03, .1, grooveM, .03);
+        } else if (p.type === 'patio') {
+          fbox(s, u, yc, ww + .14, hh + .1, .08, dark, -.01); fbox(s, u, yc, ww, hh, .1, glass); fbox(s, u, yc, .07, hh, .1, dark, .035);
+          fbox(s, u, plinth / 2, ww + .4, plinth, .5, stepM, .25);
+        } else {
+          fbox(s, u, yc, ww + .16, hh + .08, .08, trim, -.01); fbox(s, u, yc, ww, hh, .1, doorM); fbox(s, u, y0 + hh * .72, ww * .5, hh * .26, .1, glass, .035);
+          fbox(s, u, plinth / 2, ww + .5, plinth, .6, stepM, .3);
+          if (!entry) entry = { side: s, u };
         }
-        if (hasDoor) slots = Math.max(1, n);
-        const cw = len / Math.max(1, slots), ww = Math.min(1.25, cw * .55);
-        for (let i = 0; i < slots; i++) {
-          const u = -len / 2 + cw * (i + .5);
-          if (hasDoor && i === Math.floor((slots - 1) / 2)) { place(side, u, plinth + 1.05, Math.min(1.05, cw * .6), 2.1, M(0x5d6b78), true); if (isHouse) out.door = { g, side, u }; continue; }
-          place(side, u, plinth + f * 2.7 + 1.45, ww, 1.2, (i + f * 2 + side.length) % 3 ? winMat : winDim);
-        }
+      } else if (p.type === 'round') {
+        const along = s === 'front' || s === 'back', r = Math.min(ww, hh) / 2, cyl = (rad, th, mat, off) => {
+          const m = fpos(mesh(new THREE.CylinderGeometry(rad, rad, th, 24), mat, g), s, u, yc, off); if (along) m.rotation.x = Math.PI / 2; else m.rotation.z = Math.PI / 2; return m;
+        };
+        cyl(r + .1, .08, trim, -.01); cyl(r, .1, glass, .02);
+      } else {
+        const pano = p.type === 'pano';
+        fbox(s, u, yc, ww + (pano ? .12 : .22), hh + (pano ? .12 : .22), .08, pano ? dark : trim, -.01); fbox(s, u, yc, ww, hh, .1, glass);
+        if (p.type === 'double') fbox(s, u, yc, .07, hh, .1, trim, .035);
+        if (pano && ww > 2) fbox(s, u, yc, .05, hh, .1, dark, .035);
+        if (!pano) fbox(s, u, y0 - .1, ww + .3, .06, .2, trim, .08);
       }
-      if (roof === 'gable' && (side === 'left' || side === 'right') && rh > 2.3) place(side, 0, wallH + rh * .38, .9, .9, winMat);
-    }
-    if (isHouse && out.door) {
-      const { side, u } = out.door, sn = { front: [0, 1], back: [0, -1], left: [-1, 0], right: [1, 0] }[side];
-      const along = side === 'front' || side === 'back', lx = along ? (side === 'front' ? u : -u) : sn[0] * (w / 2 + .35), lz = along ? sn[1] * (d / 2 + .35) : (side === 'right' ? -u : u);
+    });
+    if (isHouse && entry && !out.door) {
+      out.door = { g, ...entry };
+      const { side, u } = entry, sn = sideN[side], along = side === 'front' || side === 'back';
+      const lx = along ? (side === 'front' ? u : -u) : sn[0] * (w / 2 + .35), lz = along ? sn[1] * (d / 2 + .35) : (side === 'right' ? -u : u);
       lamp(g, lx + (along ? .8 : 0), 2.5, lz + (along ? 0 : .8), 14);
     }
     keepRect(o, w + .6, d + .6);
@@ -276,26 +285,25 @@ export function buildWorld(cfg, opt = {}) {
 
   // --------------------------------------------------------------- technology
   function battery(o) {
-    const g = group(o.x, o.z, o.rot), W = 1.1, D = .5, body = M(0xe6e8ea, { roughness: .45 }), y0 = .2, hMax = 1.36;
-    const solid = m => { m.castShadow = false; out.aoHide.push(m); return m; };
-    box(W + .1, .08, D + .1, M(0x9aa0a8), g, 0, .04, 0);
-    box(W, .1, D, body, g, 0, .13, 0); box(W, .1, D, body, g, 0, 1.63, 0);
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(.05, 1.4, .05, body, g, sx * (W / 2 - .025), .88, sz * (D / 2 - .025));
-    const glass = new THREE.MeshStandardMaterial({ color: 0xcfe9ff, transparent: true, opacity: .14, roughness: .05, metalness: .2, depthWrite: false });
-    solid(box(W - .04, 1.4, D - .04, glass, g, 0, .88, 0)).renderOrder = 3;
-    const fillMat = new THREE.MeshStandardMaterial({ color: 0x1fae58, emissive: 0x16c45a, emissiveIntensity: .5, transparent: true, opacity: .88, roughness: .25, depthWrite: false });
-    const fill = solid(box(W - .12, 1, D - .12, fillMat, g, 0, y0, 0)); fill.geometry.translate(0, .5, 0); fill.renderOrder = 1; fill.scale.y = .5;
-    const topMat = new THREE.MeshBasicMaterial({ color: 0xd9ffe6, transparent: true, opacity: .9, toneMapped: false });
-    const top = solid(box(W - .12, .025, D - .12, topMat, g, 0, y0, 0)); top.renderOrder = 2;
-    const bubG = new THREE.SphereGeometry(.035, 6, 5), bubM = new THREE.MeshBasicMaterial({ color: 0xeafff1, transparent: true, opacity: .85, toneMapped: false }), bub = [];
-    for (let i = 0; i < 7; i++) {
-      const m = solid(mesh(bubG, bubM, g, ((i * .37) % 1 - .5) * (W - .3), y0, ((i * .61) % 1 - .5) * (D - .22)));
-      m.userData = { ph: (i * .23) % 1, v: .55 + (i % 3) * .2 }; m.visible = false; bub.push(m);
+    // floor-standing home storage: stacked battery modules, an inverter unit on top and a charge level light bar
+    const g = group(o.x, o.z, o.rot), W = .64, D = .34, body = M(0xeef0f2, { roughness: .38, metalness: .05 }), seam = M(0x2b2f36), topM = M(0xd9dde2, { roughness: .35, metalness: .15 });
+    box(W + .06, .07, D + .06, seam, g, 0, .035, 0);
+    const n = 4, mh = .3;
+    for (let i = 0; i < n; i++) { box(W, mh - .015, D, body, g, 0, .07 + mh * i + mh / 2, 0); box(W - .03, .015, D - .03, seam, g, 0, .07 + mh * (i + 1) - .0075, 0).castShadow = false; }
+    const yT = .07 + n * mh;
+    box(W, .26, D, topM, g, 0, yT + .13, 0);
+    const scr = new THREE.Mesh(new THREE.PlaneGeometry(.2, .09), new THREE.MeshBasicMaterial({ color: 0x0b1420 })); scr.position.set(-W / 2 + .17, yT + .14, D / 2 + .002); g.add(scr);
+    const dot = new THREE.Mesh(new THREE.PlaneGeometry(.035, .035), new THREE.MeshBasicMaterial({ color: 0x38bdf8, toneMapped: false })); dot.position.set(-W / 2 + .1, yT + .14, D / 2 + .003); g.add(dot);
+    const strip = new THREE.Mesh(new THREE.PlaneGeometry(.075, n * mh - .06), new THREE.MeshBasicMaterial({ color: 0x14181e })); strip.position.set(W / 2 - .09, .07 + n * mh / 2, D / 2 + .002); g.add(strip);
+    const leds = [], N = 10, lh = (n * mh - .1) / N;
+    for (let i = 0; i < N; i++) {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(.045, lh * .7), new THREE.MeshBasicMaterial({ color: 0x10301c, toneMapped: false }));
+      m.position.set(W / 2 - .09, .12 + lh * (i + .5), D / 2 + .004); g.add(m); out.aoHide.push(m); leds.push(m.material);
     }
-    out.batteries.push({ id: o.id, fill, top, fillMat, topMat, bub, y0, hMax });
-    keepRect(o, W + .8, D + .8);
+    out.batteries.push({ id: o.id, leds });
+    keepRect(o, W + .7, D + .7);
     g.updateMatrixWorld(true);
-    return { anchor: g.localToWorld(new THREE.Vector3(-W / 2 - .15, .6, 0)), height: 2.1, group: g };
+    return { anchor: g.localToWorld(new THREE.Vector3(-W / 2 - .15, .5, 0)), height: 2, group: g };
   }
   function heatpump(o) {
     const g = group(o.x, o.z, o.rot), silver = M(0xcdd1d5, { metalness: .35, roughness: .4 }), black = M(0x1c1e22);
@@ -388,7 +396,8 @@ export function buildWorld(cfg, opt = {}) {
     const pts = o.points || []; if (pts.length < 3) return null;
     const shape = new THREE.Shape(pts.map(([x, z]) => new THREE.Vector2(x, z)));
     const geo = new THREE.ShapeGeometry(shape); geo.rotateX(Math.PI / 2);
-    const water = o.surface === 'water', m = mesh(geo, surfMat(o.surface), world, 0, water ? .03 : .05, 0); m.castShadow = false;
+    const water = o.surface === 'water', m = mesh(geo, surfMat(o.surface), world, 0, water ? .06 : .05, 0); m.castShadow = false;
+    if (water) { const bed = mesh(geo, M(0x1d4f7a, { side: THREE.DoubleSide }), world, 0, .035, 0); bed.castShadow = false; m.receiveShadow = false; }
     if (o.surface === 'deck') m.position.y = .18;
     if (o.surface !== 'meadow') keep.push(pts);
     return { height: .3, group: m };

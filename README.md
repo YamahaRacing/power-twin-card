@@ -174,6 +174,20 @@ Every object has `type`, `id` (unique) and, except polylines, `x`, `z` and `rot`
 | `path` | `points`, `width`, `surface` (`gravel`, `paving`, `asphalt`, `sand`) |
 | `area` | `points` (polygon), `surface` (`paving`, `gravel`, `asphalt`, `sand`, `deck`, `water`, `meadow`) |
 
+### Windows and doors
+
+By default a building spreads its windows evenly from `windows: {front, back, left, right}` and puts one door on the `door` side.
+To arrange them freely, drag them in the facade drawing of the configurator. That stores an `openings` list, which then replaces the automatic layout:
+
+```yaml
+openings:
+  - { side: front, kind: door, type: door, u: -1.4, y: 0, w: 1.05, h: 2.1 }
+  - { side: front, kind: window, type: double, u: 2.5, y: 0.9, w: 1.8, h: 1.25 }
+```
+
+`u` is the horizontal position seen from outside (0 = middle of the facade), `y` the bottom edge above the ground floor, both in metres.
+Window types: `single`, `double`, `pano`, `round`. Door types: `door`, `patio`, `garage`.
+
 ### Rooms
 
 | Option | Description |
@@ -234,7 +248,7 @@ python -m http.server 8772
 ```
 
 Demo URL parameters: `?lang=de`, `?edit` (opens the editor), `?hour=21`,
-`?weather=snowy` (also `rainy`, `fog`, `lightning`, `cloudy`, …).
+`?weather=snowy` (also `rainy`, `fog`, `windy` for a storm, `lightning-rainy` for a thunderstorm, `cloudy`, …).
 
 ## License
 

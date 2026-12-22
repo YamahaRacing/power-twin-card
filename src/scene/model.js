@@ -50,6 +50,51 @@ export function normScene(s) {
   return { north: +s.north || 0, lot, objects: (s.objects || []).map(normObject), ground: s.ground || {} };
 }
 
+/** Default size per window and door type: [w, h, y] with y = bottom edge above the ground floor level. */
+export const OPENINGS = {
+  window: { single: [1.1, 1.2, .9], double: [1.8, 1.25, .9], pano: [2.4, 2.1, .1], round: [.8, .8, 1.3] },
+  door: { door: [1.05, 2.1, 0], patio: [1.8, 2.15, 0], garage: [2.6, 2.2, 0] },
+};
+export const FLOOR_H = 2.7;
+/** Height of the facade that can take openings: [wall height, extra gable height] above the ground floor level. */
+export function facadeSize(o, side) {
+  const along = side === 'front' || side === 'back', len = along ? o.w : o.d, wall = Math.max(1, o.floors || 1) * FLOOR_H;
+  const gable = !along && (o.roof || 'gable') === 'gable' ? o.d / 2 * Math.tan(Math.min(60, Math.max(3, o.pitch || 30)) * Math.PI / 180) : 0;
+  return { len, wall, gable };
+}
+/**
+ * Windows and doors spread evenly from the simple settings (windows per side, door side, door type).
+ * An object with its own `openings` list uses that list instead. u = horizontal position seen from outside, 0 = middle.
+ */
+export function autoOpenings(o) {
+  const res = [], floors = Math.max(1, o.floors || 1), r2 = v => Math.round(v * 100) / 100;
+  const doorSide = o.door && o.door !== 'none' ? o.door : null;
+  const add = (side, kind, type, u, y, w, h) => res.push({ side, kind, type, u: r2(u), y: r2(y), w: r2(w), h: r2(h) });
+  for (const side of SIDES) {
+    const n = Math.max(0, Math.min(12, o.windows?.[side] | 0)), { len, gable } = facadeSize(o, side);
+    for (let f = 0; f < floors; f++) {
+      let slots = n;
+      const hasDoor = f === 0 && side === doorSide;
+      if (hasDoor && o.door_type === 'garage') {
+        const gw = Math.min(len - .8, 2.6);
+        add(side, 'door', 'garage', n ? -len / 2 + gw / 2 + .5 : 0, 0, gw, 2.2);
+        slots = Math.max(0, n - 1);
+        for (let i = 0; i < slots; i++) add(side, 'window', 'single', -len / 2 + gw + 1 + (len - gw - 1) * (i + .5) / slots, .875, 1.1, 1.15);
+        continue;
+      }
+      if (hasDoor) slots = Math.max(1, n);
+      const cw = len / Math.max(1, slots), ww = Math.min(1.25, cw * .55);
+      for (let i = 0; i < slots; i++) {
+        const u = -len / 2 + cw * (i + .5);
+        if (hasDoor && i === Math.floor((slots - 1) / 2)) add(side, 'door', 'door', u, 0, Math.min(1.05, cw * .6), 2.1);
+        else add(side, 'window', 'single', u, f * FLOOR_H + .85, ww, 1.2);
+      }
+    }
+    if (gable > 2.3) add(side, 'window', 'single', 0, floors * FLOOR_H + gable * .38 - .45, .9, .9);
+  }
+  return res;
+}
+
 /** A new object of the given type, placed at (x, z). */
 export function makeObject(type, x, z, objects) {
   const o = { type, id: newId(type, objects), x: Math.round(x * 2) / 2, z: Math.round(z * 2) / 2 };
@@ -66,7 +111,7 @@ export function footprint(o) {
   switch (o.type) {
     case 'house': case 'building': case 'carport': return [o.w, o.d];
     case 'pv': return o.mount === 'ground' ? pvGroundSize(o) : [0, 0];
-    case 'battery': return [1.1, .6];
+    case 'battery': return [.75, .45];
     case 'grid': return o.style === 'box' ? [.8, .4] : [.6, .6];
     case 'heatpump': return [1.3, .7];
     case 'wallbox': return o.car ? [2.2, 4.6] : [.5, .4];

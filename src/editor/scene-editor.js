@@ -1,7 +1,7 @@
 // <pt-scene-editor>: property configurator. A tool bar, an object palette, a 2D plan to draw the lot and place objects,
 // an inspector and a live 3D preview. Emits "scene-changed" with the complete scene config; all of it is configuration.
 import { TwinScene } from '../scene/twin-scene.js';
-import { normObject, makeObject, footprint, toPlan, fromPlan, bounds, POLY_TYPES, FLOW_TYPES, MODULE } from '../scene/model.js';
+import { normObject, makeObject, footprint, toPlan, fromPlan, bounds, autoOpenings, facadeSize, POLY_TYPES, FLOW_TYPES, MODULE, OPENINGS, SIDES, FLOOR_H } from '../scene/model.js';
 import { SCENE_CSS } from '../styles.js';
 import { tr, fmtW } from '../i18n.js';
 import { svgIcon, iconPath, escapeHtml as esc } from '../icons.js';
@@ -66,7 +66,7 @@ export class PtSceneEditor extends HTMLElement {
           </div>
           <div class="prev"><div class="pt-stage"></div><div class="ptag">${svgIcon('cube')}${esc(t('preview'))}</div>
             <div class="sim"><div class="time">${svgIcon('sun')}<input type="range" min="0" max="24" step=".25" value="12" class="hour" aria-label="${esc(t('sim_time'))}"><b class="hv"></b><button data-now="1">${esc(cap(t('now')))}</button></div>
-              <div class="wx">${['live', 'sunny', 'cloudy', 'rainy', 'snowy', 'fog', 'lightning'].map(w => `<button data-wx="${w}" class="${w === 'live' ? 'on' : ''}">${esc(t('w_' + w))}</button>`).join('')}</div></div></div>
+              <div class="wx">${[['live', 'live'], ['sunny', 'sunny'], ['cloudy', 'cloudy'], ['rainy', 'rainy'], ['snowy', 'snowy'], ['fog', 'fog'], ['windy', 'windy'], ['lightning-rainy', 'lightning']].map(([w, k]) => `<button data-wx="${w}" class="${w === 'live' ? 'on' : ''}">${esc(t('w_' + k))}</button>`).join('')}</div></div></div>
         </div>
         <div class="props"></div>
       </div>`;
@@ -452,8 +452,10 @@ export class PtSceneEditor extends HTMLElement {
     head.innerHTML = `<button class="ib" data-back="1" title="${esc(t('back_list'))}" aria-label="${esc(t('back_list'))}">${svgIcon('back')}</button>${chip(o.type, 'lg')}<div class="pht"><b>${title()}</b><small>${esc(t('t_' + o.type))} · ${esc(o.id)}</small></div>
       <button class="ib" data-dup="1" title="${esc(t('duplicate'))}" aria-label="${esc(t('duplicate'))}">${svgIcon('copy')}</button><button class="ib danger" data-del="1" title="${esc(t('remove'))}" aria-label="${esc(t('remove'))}">${svgIcon('trash')}</button>`;
     head.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.del) this.remove(o.id); else if (b.dataset.dup) this.duplicate(o.id); else if (b.dataset.back) this.select(null); };
+    if (this._fobj !== raw.id) { this._fobj = raw.id; this.fsel = null; this.fside = 'front'; }
     for (const [id, fields] of this.schema(o)) {
       const f = document.createElement('div'); this.section(box, id, t(id)).appendChild(f);
+      if (!fields) { this.facade(f, raw); continue; }
       renderFields(f, fields, raw, this._hass, (k, v, fd) => {
         setPath(raw, k, fd.type === 'bool' && v === !!fd.def ? '' : v);
         if (k === 'name') head.querySelector('.pht b').innerHTML = title();
@@ -462,6 +464,106 @@ export class PtSceneEditor extends HTMLElement {
       });
     }
     box.scrollTop = keep;
+  }
+  /** Facade drawing of one side of a building: windows and doors can be dragged, added, typed and sized. */
+  facade(box, raw) {
+    const t = this.t, r2 = v => Math.round(v * 100) / 100;
+    const custom = () => Array.isArray(raw.openings);
+    const list = () => (custom() ? raw.openings : (this._auto = this._auto && this._autoFor === JSON.stringify([raw.windows, raw.door, raw.door_type, raw.w, raw.d, raw.floors, raw.roof, raw.pitch]) ? this._auto
+      : (this._autoFor = JSON.stringify([raw.windows, raw.door, raw.door_type, raw.w, raw.d, raw.floors, raw.roof, raw.pitch]), autoOpenings(normObject(raw)))));
+    const own = () => { if (!custom()) { raw.openings = list(); this._auto = null; } return raw.openings; };
+    const done = () => { this.commit(); };
+    box.innerHTML = `<div class="f-seg fsides"></div><div class="fac"><svg></svg></div><div class="btns fb"></div><div class="ff"></div>`;
+    const segEl = box.querySelector('.fsides'), svg = box.querySelector('svg'), btns = box.querySelector('.fb'), ff = box.querySelector('.ff');
+    const size = () => facadeSize(normObject(raw), this.fside);
+    const drawSvg = () => {
+      const o = normObject(raw), { len, wall, gable } = size(), H = wall + gable, m = .45, L = list(), parts = [];
+      svg.setAttribute('viewBox', `${-len / 2 - m} ${-H - m - (gable ? 0 : .3)} ${len + m * 2} ${H + m + (gable ? 0 : .3) + .55}`);
+      svg.style.aspectRatio = `${len + m * 2} / ${H + m + (gable ? 0 : .3) + .55}`;
+      parts.push(`<rect class="fgr" x="${-len / 2 - m}" y="0.3" width="${len + m * 2}" height=".25"/><rect class="fpl" x="${-len / 2 - .1}" y="0" width="${len + .2}" height=".3"/>`);
+      parts.push(gable ? `<polygon class="fw" fill="${esc(o.wall_color)}" points="${-len / 2},0 ${len / 2},0 ${len / 2},${-wall} 0,${-H} ${-len / 2},${-wall}"/><polyline class="frf" style="stroke:${esc(o.roof_color)}" points="${-len / 2 - .3},${-wall + .15} 0,${-H - .12} ${len / 2 + .3},${-wall + .15}"/>`
+        : `<rect class="fw" fill="${esc(o.wall_color)}" x="${-len / 2}" y="${-wall}" width="${len}" height="${wall}"/><rect fill="${esc(o.roof_color)}" x="${-len / 2 - .3}" y="${-wall - .3}" width="${len + .6}" height=".3" rx=".05"/>`);
+      for (let f = 1; f < Math.max(1, o.floors); f++) parts.push(`<line class="ffl" x1="${-len / 2}" x2="${len / 2}" y1="${-f * FLOOR_H}" y2="${-f * FLOOR_H}"/>`);
+      L.forEach((p, i) => {
+        if (p.side !== this.fside) return;
+        const x = p.u - p.w / 2, y = -(p.y || 0) - p.h, cls = `op ${p.kind === 'door' ? 'od ' + p.type : 'ow'} ${this.fsel === i ? 'sel' : ''}`;
+        let g = p.type === 'round' ? `<circle cx="${p.u}" cy="${y + p.h / 2}" r="${Math.min(p.w, p.h) / 2}"/>` : `<rect x="${x}" y="${y}" width="${p.w}" height="${p.h}" rx=".04"/>`;
+        if (p.type === 'double' || p.type === 'patio') g += `<line x1="${p.u}" x2="${p.u}" y1="${y}" y2="${y + p.h}"/>`;
+        if (p.type === 'garage') for (let j = 1; j < 4; j++) g += `<line x1="${x}" x2="${x + p.w}" y1="${y + p.h * j / 4}" y2="${y + p.h * j / 4}"/>`;
+        if (p.type === 'door') g += `<rect class="dg" x="${p.u - p.w * .25}" y="${y + p.h * .1}" width="${p.w * .5}" height="${p.h * .26}"/>`;
+        parts.push(`<g class="${cls}" data-i="${i}">${g}</g>`);
+      });
+      svg.innerHTML = parts.join('');
+    };
+    const drawSeg = () => { segEl.innerHTML = SIDES.map(sd => `<button type="button" data-v="${sd}" class="${sd === this.fside ? 'on' : ''}"><span>${esc(cap(t(sd)))} · ${list().filter(p => p.side === sd).length}</span></button>`).join(''); };
+    const num = (key, label, extra = {}) => ({ key, label: t(label), type: 'number', step: .05, quarter: true, ...extra });
+    const drawFields = () => {
+      const p = this.fsel != null ? list()[this.fsel] : null;
+      btns.innerHTML = `<button class="act" data-b="window">${svgIcon('plus')}${esc(t('op_window'))}</button><button class="act" data-b="door">${svgIcon('plus')}${esc(t('op_door'))}</button>`
+        + (p ? `<button class="act danger" data-b="del">${svgIcon('trash')}${esc(t('remove'))}</button>` : '') + (custom() ? `<button class="act" data-b="auto">${esc(t('op_auto'))}</button>` : '');
+      ff.textContent = '';
+      if (p && p.side === this.fside) {
+        const f = document.createElement('div'); ff.appendChild(f);
+        const round = p.type === 'round';
+        renderFields(f, [
+          { key: 'type', label: t('op_type'), type: 'seg', options: Object.keys(OPENINGS[p.kind]).map(k => [k, t('o_' + k), glyph('o_' + k)]), def: p.type },
+          num('u', 'op_pos', round || p.kind === 'door' ? { third: true, quarter: false } : {}), ...(p.kind === 'door' ? [] : [num('y', 'op_sill', round ? { third: true, quarter: false } : {})]),
+          ...(round ? [num('w', 'op_dia', { third: true, quarter: false, min: .3 })] : [num('w', 'w', p.kind === 'door' ? { third: true, quarter: false, min: .3 } : { min: .3 }), num('h', 'h', p.kind === 'door' ? { third: true, quarter: false, min: .3 } : { min: .3 })]),
+        ], p, this._hass, (k, v) => {
+          own();
+          if (k === 'type') { const [w, h, y] = OPENINGS[p.kind][v]; Object.assign(p, { type: v, w, h, y }); if (p.kind === 'door') p.y = 0; drawFields(); }
+          else { p[k] = typeof v === 'number' ? r2(v) : 0; if (round && k === 'w') p.h = p.w; }
+          drawSvg(); done();
+        });
+      } else if (!custom()) {
+        const f = document.createElement('div'); ff.appendChild(f);
+        const sides = SIDES.map(k => [k, cap(t(k))]), o = normObject(raw);
+        renderFields(f, [{ type: 'heading', label: t('windows') }, ...sides.map(([k, l]) => ({ key: 'windows.' + k, label: l, type: 'number', step: 1, min: 0, quarter: true, def: o.windows[k] })),
+          { key: 'door', label: t('door'), type: 'select', options: [['none', cap(t('none'))], ...sides], half: true, def: o.door },
+          { key: 'door_type', label: t('door_type'), type: 'seg', options: [['door', t('d_door')], ['garage', t('d_garage')]], half: true, def: o.door_type || 'door' }],
+        raw, this._hass, (k, v) => { setPath(raw, k, v); this.fsel = null; drawSeg(); drawSvg(); done(); });
+      }
+      const note = document.createElement('p'); note.className = 'note'; note.textContent = t(custom() ? 'op_free' : 'op_note'); ff.appendChild(note);
+    };
+    const all = () => { drawSeg(); drawSvg(); drawFields(); };
+    segEl.onclick = e => { const b = e.target.closest('button'); if (!b) return; this.fside = b.dataset.v; this.fsel = null; all(); };
+    btns.onclick = e => {
+      const b = e.target.closest('button'); if (!b) return; const k = b.dataset.b;
+      if (k === 'auto') { delete raw.openings; this.fsel = null; }
+      else if (k === 'del') { own().splice(this.fsel, 1); this.fsel = null; }
+      else {
+        const L = own(), type = k === 'door' ? 'door' : 'single', [w, h, y] = OPENINGS[k][type], { len } = size();
+        // first free spot on this facade, searched outwards from the middle
+        const same = L.filter(p => p.side === this.fside), max = len / 2 - w / 2;
+        const hit = u => same.some(q => Math.abs(q.u - u) < (q.w + w) / 2 + .15 && (q.y || 0) < y + h + .1 && y < (q.y || 0) + q.h + .1);
+        let u = 0; for (let i = 1; hit(u) && i < 80; i++) { const c = (i % 2 ? 1 : -1) * Math.ceil(i / 2) * .25; if (Math.abs(c) <= max) u = r2(c); }
+        if (hit(u)) u = 0;
+        L.push({ side: this.fside, kind: k, type, u, y, w, h }); this.fsel = L.length - 1;
+      }
+      all(); done();
+    };
+    const loc = e => { const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; const q = pt.matrixTransform(svg.getScreenCTM().inverse()); return [q.x, q.y]; };
+    let drag = null;
+    svg.onpointerdown = e => {
+      const g = e.target.closest('[data-i]'), i = g ? +g.dataset.i : null;
+      if (i !== this.fsel) { this.fsel = i; drawSvg(); drawFields(); }
+      if (i == null) return;
+      const [x, y] = loc(e); drag = { x, y, o: { ...list()[i] }, moved: false, sx: e.clientX, sy: e.clientY }; svg.setPointerCapture(e.pointerId);
+    };
+    svg.onpointermove = e => {
+      if (!drag) return;
+      if (!drag.moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 3) return;
+      drag.moved = true;
+      const p = own()[this.fsel], [x, y] = loc(e), { len, wall, gable } = size(), st = this.snapOn ? .05 : .01, sn = v => r2(Math.round(v / st) * st);
+      p.u = Math.max(-len / 2 + p.w / 2, Math.min(len / 2 - p.w / 2, sn(drag.o.u + x - drag.x)));
+      if (p.kind !== 'door') p.y = Math.max(0, Math.min(wall + gable - p.h, sn((drag.o.y || 0) - (y - drag.y))));
+      drawSvg();
+    };
+    svg.onpointerup = svg.onpointercancel = e => {
+      const d = drag; drag = null; try { svg.releasePointerCapture(e.pointerId); } catch (err) { /* already released */ }
+      if (d && d.moved) { drawSeg(); drawFields(); done(); }
+    };
+    all();
   }
   /** Sections of the inspector per object type: [[sectionKey, fields], ...] */
   schema(o) {
@@ -479,9 +581,7 @@ export class PtSceneEditor extends HTMLElement {
         ['sec_general', [name, ...(o.type === 'house' ? [ent('entity', 'house_entity')] : [])]], pos,
         ['sec_size', [n('w', 'w'), n('d', 'd'), n('floors', 'floors', 1, { min: 1, max: 4 })]],
         ['sec_roof', [{ key: 'roof', label: t('roof'), type: 'seg', options: roofs, def: o.roof }, n('pitch', 'pitch', 1, { half: true, third: false }), n('overhang', 'overhang', .1, { half: true, third: false })]],
-        ['sec_openings', [{ type: 'heading', label: t('windows') }, ...sides.map(([k, l]) => ({ key: 'windows.' + k, label: l, type: 'number', step: 1, min: 0, quarter: true, def: o.windows[k] })),
-          { key: 'door', label: t('door'), type: 'select', options: [['none', cap(t('none'))], ...sides], half: true, def: o.door },
-          { key: 'door_type', label: t('door_type'), type: 'seg', options: [['door', t('d_door')], ['garage', t('d_garage')]], half: true, def: o.door_type || 'door' }]],
+        ['sec_openings', null],
         ['sec_look', [col('wall_color', 'wall_color'), col('roof_color', 'roof_color')]]];
       case 'carport': return [['sec_general', [name]], pos, ['sec_size', [n('w', 'w'), n('d', 'd'), n('h', 'h', .1)]],
         ['sec_roof', [{ key: 'roof', label: t('roof'), type: 'seg', options: roofs.filter(([r]) => r !== 'hip' && r !== 'pyramid'), def: o.roof }, n('pitch', 'pitch', 1, { half: true, third: false })]],
@@ -632,6 +732,15 @@ ${SCENE_CSS}
 .btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .act { height: 32px; padding: 0 11px; display: inline-flex; align-items: center; gap: 6px; border-radius: 9px; border: 1px solid var(--bd); background: var(--bg); cursor: pointer; font-size: 12.5px; transition: border-color .15s, background .15s; }
 .act:hover { border-color: var(--ac); } .act.on { background: var(--acs); border-color: var(--ac); color: var(--ac); font-weight: 600; } .act .ico { width: 15px; height: 15px; }
+.fsides { margin-bottom: 8px; } .fsides button { flex-direction: row; }
+.fac { border: 1px solid var(--bd); border-radius: 11px; overflow: hidden; background: linear-gradient(#dbeafe, #f1f5f9 70%); }
+.fac svg { display: block; width: 100%; max-height: 240px; touch-action: none; }
+.fgr { fill: #7fb26a; } .fpl { fill: #8a8782; } .fw { stroke: rgba(15, 23, 42, .35); stroke-width: .04; } .frf { fill: none; stroke-width: .3; stroke-linejoin: round; stroke-linecap: round; }
+.ffl { stroke: rgba(15, 23, 42, .22); stroke-width: .03; stroke-dasharray: .2 .15; }
+.op { cursor: move; stroke: #334155; stroke-width: .05; } .op.ow { fill: #a9cdee; } .op.od { fill: #5d6b78; } .op.od.patio { fill: #a9cdee; } .op.od.garage { fill: #cfd4da; }
+.op line { stroke-width: .04; } .op .dg { fill: #a9cdee; stroke-width: .03; }
+.op:hover { stroke: var(--ac); } .op.sel { stroke: var(--ac); stroke-width: .09; filter: drop-shadow(0 0 .08px var(--ac)); }
+.act.danger:hover { border-color: #dc2626; color: #dc2626; } .ff { margin-top: 10px; }
 .gt { font-size: 10.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--tx2); margin: 10px 0 3px 2px; } .gt:first-child { margin-top: 0; }
 .row { width: 100%; display: flex; align-items: center; gap: 10px; padding: 5px 6px; border: 0; border-radius: 10px; background: transparent; cursor: pointer; text-align: left; font-size: 13px; transition: background .12s; }
 .row:hover { background: var(--soft); } .row > .ico { width: 13px; height: 13px; color: var(--tx2); opacity: 0; transition: opacity .12s; } .row:hover > .ico { opacity: 1; }

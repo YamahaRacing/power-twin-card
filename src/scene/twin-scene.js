@@ -14,20 +14,22 @@ import { buildWorld } from './builder.js';
 import { normScene, balance } from './model.js';
 
 const RAD = Math.PI / 180, WAVE = 5, TILT = .5;
-const WHITE = new THREE.Color(0xf4f7fb);
+const WHITE = new THREE.Color(0xf4f7fb), LED_OK = new THREE.Color(0x35e07a), LED_LOW = new THREE.Color(0xf59e0b);
 
 // [cloud 0..1, rain 0..1, snow 0..1, fog 0..1, lightning] per Home Assistant weather state
 const WEATHER = {
   sunny: [.05, 0, 0, 0, 0], 'clear-night': [.05, 0, 0, 0, 0], partlycloudy: [.45, 0, 0, 0, 0], cloudy: [.9, 0, 0, 0, 0],
   rainy: [.9, .5, 0, 0, 0], pouring: [1, 1, 0, 0, 0], lightning: [1, 0, 0, 0, 1], 'lightning-rainy': [1, .8, 0, 0, 1],
-  snowy: [.9, 0, 1, 0, 0], 'snowy-rainy': [.9, .4, .6, 0, 0], fog: [.7, 0, 0, 1, 0], windy: [.3, 0, 0, 0, 0], 'windy-variant': [.6, 0, 0, 0, 0],
+  snowy: [.9, 0, 1, 0, 0], 'snowy-rainy': [.9, .4, .6, 0, 0], fog: [.7, 0, 0, 1, 0], windy: [.55, 0, 0, 0, 0], 'windy-variant': [.8, 0, 0, 0, 0],
   hail: [1, .8, 0, 0, 0], exceptional: [.8, 0, 0, 0, 0],
 };
 function weatherOf(s, narrow) {
   const w = WEATHER[s.state] || WEATHER.sunny;
-  const wind = s.wind == null ? (String(s.state).startsWith('windy') ? 40 : 8) : s.wind;
+  // wind in km/h; without a value the state decides: "windy" is a storm, a thunderstorm is gusty
+  const st = String(s.state), wind = s.wind == null ? (st.startsWith('windy') ? 75 : st.startsWith('lightning') ? 38 : st === 'pouring' || st === 'hail' ? 25 : 8) : s.wind;
+  const k = Math.min(1, wind / 80), gust = k * k;
   const cloud = s.cloud == null ? w[0] : Math.max(w[1] || w[2] ? .7 : 0, Math.min(1, s.cloud / 100));
-  return { cloud, rain: w[1] * (narrow ? .4 : 1), snow: w[2], fog: w[3], lightning: w[4], wind, sway: .012 + Math.min(1, wind / 50) * .05, swayF: .9 + wind / 30 };
+  return { cloud, rain: w[1] * (narrow ? .4 : 1), snow: w[2], fog: w[3], lightning: w[4], wind, sway: .012 + gust * .13, lean: gust * .1, swayF: .9 + k * 2.4 };
 }
 /** Sun and moon position (approximation, about one degree). az: 0 = north, pi/2 = east. */
 export function ephem(ms, lat, lon) {
@@ -335,7 +337,7 @@ export class TwinScene {
   apply() {
     if (!this.built) return;
     this.lastApply = performance.now();
-    const b = this.built, ws = this.sim.weather ? { state: this.sim.weather } : this.weatherState;
+    const b = this.built, ws = this.sim.weather ? { state: this.sim.weather } : this.weatherState;   // a simulated state brings its own wind
     const bal = this.bal = balance(this.cfg.objects, this.values);
     for (const [id, f] of Object.entries(this.flows)) { const v = this.values[id]; f.power = v && v.power != null && !isNaN(v.power) ? v.power * f.dir : 0; }
     const t = this.sceneTime(), eph = ephem(t.getTime(), this.lat, this.lon), elD = eph.sun.el / RAD, day = THREE.MathUtils.smoothstep(elD, -6, 8);
@@ -427,15 +429,21 @@ export class TwinScene {
       u.uPhase.value = f.phase; u.uW.value = .36 + .64 * k; u.uGain.value = .28 + .3 * k; u.uColor.value.copy(f.colorC).lerp(WHITE, .22);
     }
     for (const bt of this.built.batteries) {
-      const v = this.values[bt.id] || {}, soc = v.soc == null ? 50 : v.soc, pw = v.power || 0;
-      const lvl = Math.max(.015, Math.min(1, soc / 100)) * bt.hMax, dir = pw < -5 ? 1 : pw > 5 ? -1 : 0;
-      bt.fill.scale.y += (lvl - bt.fill.scale.y) * Math.min(1, dt * 2.5); bt.top.position.y = bt.y0 + bt.fill.scale.y;
-      bt.fillMat.emissiveIntensity = (.42 + .75 * this.nightF) * (dir ? 1.2 + .3 * Math.sin(t * 3.2) : 1); bt.topMat.opacity = dir ? .75 + .25 * Math.sin(t * 3.2) : .7;
-      for (const m of bt.bub) { m.visible = dir !== 0 && bt.fill.scale.y > .12; if (!m.visible) continue;
-        m.userData.ph = (m.userData.ph + dt * m.userData.v * dir / Math.max(.3, bt.fill.scale.y) + 1) % 1; m.position.y = bt.y0 + .03 + m.userData.ph * (bt.fill.scale.y - .06); }
+      // light bar: lit segments = charge level; a running light shows charging (up) or discharging (down)
+      const v = this.values[bt.id] || {}, soc = v.soc == null ? 50 : Math.max(0, Math.min(100, v.soc)), pw = v.power || 0, dir = pw < -5 ? 1 : pw > 5 ? -1 : 0;
+      const N = bt.leds.length, lit = Math.max(1, Math.ceil(soc / 100 * N - .001)), base = soc < 20 ? LED_LOW : LED_OK, gain = 1.1 + .9 * this.nightF;
+      bt.leds.forEach((m, i) => {
+        let k = i < lit ? 1 : .07;
+        if (dir && i < lit) k = .45 + .55 * Math.max(0, Math.sin(t * 5 * dir - i * .9));
+        if (dir > 0 && i === lit && lit < N) k = .15 + .5 * (.5 + .5 * Math.sin(t * 5));
+        m.color.copy(base).multiplyScalar(k * gain);
+      });
     }
     for (const { id, fan } of this.built.fans) { const v = this.values[id]; if (v && v.power > 50) fan.rotation.z -= dt * (4 + Math.min(14, v.power / 150)); }
-    for (const tr of this.built.trees) tr.rotation.z = Math.sin(t * wth.swayF + tr.userData.ph) * wth.sway;
+    for (const tr of this.built.trees) {
+      const ph = tr.userData.ph, g = .65 + .35 * Math.sin(t * .6 + ph * .5);              // gusts come and go
+      tr.rotation.z = -wth.lean * g + Math.sin(t * wth.swayF + ph) * wth.sway * g; tr.rotation.x = Math.sin(t * wth.swayF * .8 + ph * 2) * wth.sway * .45 * g;
+    }
     const s = this.spread;
     for (const cl of this.clouds) { if (!cl.visible) continue; cl.position.x += dt * cl.userData.v * (.5 + wth.wind / 10); if (cl.position.x > s.x1 + 10) cl.position.x = s.x0 - 10; }
     if (this.rain.visible) {

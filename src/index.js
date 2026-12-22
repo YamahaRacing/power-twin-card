@@ -9,7 +9,7 @@ window.customCards = window.customCards || [];
 if (!window.customCards.some(c => c.type === 'power-twin-card')) {
   window.customCards.push({
     type: 'power-twin-card', name: 'Power Twin', preview: false,
-    description: 'Live 3D digital twin of your house and property with animated power flows, rooms and a visual configurator.',
+    description: 'Live 3D digital twin of your house and property with animated power flows, your own menu buttons and a visual configurator.',
     documentationURL: 'https://github.com/YamahaRacing/power-twin-card',
   });
 }

@@ -17,19 +17,19 @@ and surfaces. You never write any code; the scene is stored as plain card YAML.
 ![Power Twin at daytime: house, garage, carport, three PV arrays and live power flow](docs/card-day.jpg)
 
 <details>
-<summary>More screenshots: night and snow, energy panel, configurator</summary>
+<summary>More screenshots: night and snow, configurator, menu buttons</summary>
 
 **Night and snow**: the moon follows its real position, and lights and the door lamp switch on.
 
 ![The same property at night with snow](docs/card-night-snow.jpg)
 
-**Energy panel**: live balance, a 24 h chart from the recorder and the device list.
-
-![Energy panel with statistics and 24 h chart](docs/energy.jpg)
-
 **Configurator**: palette, plan view with handles, inspector for the selected object and a live 3D preview.
 
 ![Scene configurator in full screen mode](docs/configurator.jpg)
+
+**Menu buttons**: your own buttons with icon, colour and action; position and size of the bar are adjustable.
+
+![Menu tab of the card editor with four custom buttons](docs/menu.jpg)
 
 </details>
 
@@ -43,9 +43,7 @@ and surfaces. You never write any code; the scene is stored as plain card YAML.
 - ⚡ **Animated power flow**: lines to and from the house; direction and speed follow the live values.
 - 🌗 **Real sun and moon position** from your HA location, **seasons** (grass, snow) and **weather** (clouds, rain, snow, fog, lightning, wind) from a `weather.*` entity.
 - 🧭 **Visual configurator** in the card editor: object palette (pick, then click in the plan), handles to move, size and rotate, lot polygon, inspector with grouped settings, undo and redo, 3D preview with time and weather simulation, full screen mode.
-- 🛋️ **Rooms panel**: tiles for lights, climate, covers and window contacts, with a detail view.
-- 📊 **Energy panel**: live balance plus a 24 h history chart.
-- 🔘 **Bottom menu** with your own buttons: more-info, toggle, navigate, URL, perform-action or `fire-dom-event` (for example to open a browser_mod popup).
+- 🔘 **Bottom menu with your own buttons**: pick name, icon and colour, and bind any action (more-info, toggle, navigate, URL, perform-action or `fire-dom-event`, for example to open a browser_mod popup). The card ships no panels of its own; where a button leads is up to you.
 - 🌍 English and German, picked from the HA language.
 - 📦 A single self-contained JS file (three.js is bundled).
 
@@ -118,17 +116,10 @@ scene:
       entity: sensor.grid_power
       x: -14
       z: 12
-rooms:
-  - name: Living
-    icon: mdi:sofa
-    light: light.living
-    climate: climate.living
 menu:
-  - type: rooms
-  - type: energy
-  - type: custom
-    name: Garage
+  - name: Garage
     icon: mdi:garage
+    color: '#f5a524'
     tap_action:
       action: toggle
       entity: cover.garage
@@ -188,43 +179,51 @@ openings:
 `u` is the horizontal position seen from outside (0 = middle of the facade), `y` the bottom edge above the ground floor, both in metres.
 Window types: `single`, `double`, `pano`, `round`. Door types: `door`, `patio`, `garage`.
 
-### Rooms
+### Menu
+
+`menu` is a list of your own buttons at the bottom of the card. The card has no
+built-in panels: each button runs the `tap_action` you give it, so navigation,
+popups and switching are entirely yours.
 
 | Option | Description |
 |--------|-------------|
-| `name`, `icon` | Tile label and icon |
-| `light` | Main light (`light.*` or `switch.*`). Tapping the tile turns it on, or everything off |
-| `lights` | Further lights (list) |
-| `climate` | `climate.*` entity, shown with ± buttons |
-| `temperature` | Temperature sensor, if no climate entity |
-| `covers` | List of `cover.*` entities |
-| `windows` | List of window or door contacts |
+| `name`, `icon` | Label and icon (`mdi:…`) |
+| `color` | Icon colour, any CSS colour |
+| `entity` | Optional. The button lights up while this entity is active (`on`, `open`, `home`, `playing` …). A `toggle` action lights up with its own entity |
+| `tap_action` | What a tap does, same keys as in core cards |
 
-### Menu
+`menu_style` changes the bar as a whole:
 
-`menu` is a list of buttons at the bottom of the card. `type: rooms` and
-`type: energy` open the built-in panels. `type: custom` runs a `tap_action`:
+| Option | Description |
+|--------|-------------|
+| `position` | `left`, `center` (default) or `right` |
+| `size` | `s`, `m` (default) or `l` |
+| `labels` | `false` hides the labels and shows icons only |
 
 ```yaml
+menu_style:
+  position: right
+  size: l
 menu:
-  - type: custom
-    name: Cameras
+  - name: Cameras
     icon: mdi:cctv
+    color: '#7dd3fc'
     tap_action:
       action: navigate
       navigation_path: /dashboard-cams
-  - type: custom
-    name: Popup
-    icon: mdi:card-text
+  - name: Lights
+    icon: mdi:lightbulb-group
+    color: '#fde68a'
+    entity: light.living
     tap_action:
       action: fire-dom-event
       browser_mod:
         service: browser_mod.popup
         data:
-          title: Garage
+          title: Lights
           content:
             type: entities
-            entities: [cover.garage]
+            entities: [light.living, light.kitchen]
 ```
 
 Supported actions: `more-info`, `toggle`, `navigate`, `url`, `perform-action`

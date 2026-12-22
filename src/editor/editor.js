@@ -1,4 +1,4 @@
-// <power-twin-card-editor>: visual editor with the tabs General, Property (3D configurator), Rooms and Menu.
+// <power-twin-card-editor>: visual editor with the tabs General, Property (3D configurator) and Menu.
 import './scene-editor.js';
 import { lang, tr } from '../i18n.js';
 import { escapeHtml as esc, svgIcon } from '../icons.js';
@@ -39,7 +39,7 @@ export class PowerTwinCardEditor extends HTMLElement {
       this._shell = true;
       r.querySelector('.tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { this.tab = b.dataset.tab; this.render(); } });
     }
-    r.querySelector('.tabs').innerHTML = ['general', 'scene', 'rooms', 'menu'].map(k => `<button data-tab="${k}" class="${this.tab === k ? 'on' : ''}">${esc(t('tab_' + k))}</button>`).join('');
+    r.querySelector('.tabs').innerHTML = ['general', 'scene', 'menu'].map(k => `<button data-tab="${k}" class="${this.tab === k ? 'on' : ''}">${esc(t('tab_' + k))}</button>`).join('');
     const pane = r.querySelector('.pane');
     if (this.tab === 'scene') {
       if (!this.sceneEd) {
@@ -55,7 +55,6 @@ export class PowerTwinCardEditor extends HTMLElement {
     if (this.sceneEd && this.sceneEd.parentNode === pane) pane.removeChild(this.sceneEd);
     pane.textContent = '';
     if (this.tab === 'general') this.general(pane);
-    else if (this.tab === 'rooms') this.rooms(pane);
     else this.menu(pane);
   }
   general(pane) {
@@ -91,38 +90,36 @@ export class PowerTwinCardEditor extends HTMLElement {
     add.onclick = () => { arr.push(newItem()); this.emit(); this.render(); };
     pane.appendChild(add);
   }
-  rooms(pane) {
-    const t = this.t;
-    this.listEditor(pane, 'rooms', (r, i) => r.name || `${t('room')} ${i + 1}`, () => [
-      { key: 'name', label: t('name'), type: 'text', half: true }, { key: 'icon', label: t('icon'), type: 'icon', half: true, placeholder: 'mdi:sofa' },
-      { key: 'light', label: t('light'), type: 'entity', domains: ['light', 'switch'] },
-      { key: 'lights', label: t('lights'), type: 'text', csv: true, def: '' },
-      { key: 'climate', label: t('climate'), type: 'entity', domains: ['climate'] },
-      { key: 'temperature', label: t('temperature'), type: 'entity', domains: ['sensor'] },
-      { key: 'covers', label: t('covers'), type: 'text', csv: true },
-      { key: 'windows', label: t('windows_e'), type: 'text', csv: true },
-    ], () => ({ name: '' }));
-  }
   menu(pane) {
-    const t = this.t;
+    const t = this.t, c = this._config;
     const hint = document.createElement('p'); hint.className = 'hint'; hint.textContent = t('menu_hint'); pane.appendChild(hint);
-    if (!Array.isArray(this._config.menu)) this._config.menu = [...((this._config.rooms || []).length ? [{ type: 'rooms' }] : []), { type: 'energy' }];
-    this.listEditor(pane, 'menu', b => b.name || (b.type === 'rooms' ? t('rooms') : b.type === 'energy' ? t('energy') : t('b_custom')), b => {
-      const type = b.type || 'custom', a = (b.tap_action && b.tap_action.action) || 'none';
-      const s = [{ key: 'type', label: t('builtin'), type: 'select', options: [['rooms', t('b_rooms')], ['energy', t('b_energy')], ['custom', t('b_custom')]], def: type, rebuild: true },
-        { key: 'name', label: t('name'), type: 'text', half: true }, { key: 'icon', label: t('icon'), type: 'icon', half: true, placeholder: 'mdi:garage' }];
-      if (type !== 'custom') return s;
-      s.push({ key: 'tap_action.action', label: t('action'), type: 'select', rebuild: true, def: a,
-        options: [['none', t('a_none')], ['more-info', t('a_more')], ['toggle', t('a_toggle')], ['navigate', t('a_nav')], ['url', t('a_url')], ['perform-action', t('a_call')], ['fire-dom-event', t('a_dom')]] });
+    // entries of the former built-in panels are dropped
+    c.menu = (Array.isArray(c.menu) ? c.menu : []).filter(b => b && (!b.type || b.type === 'custom'));
+    for (const b of c.menu) delete b.type;
+    const st = c.menu_style || {}, style = document.createElement('div'); style.className = 'item'; pane.appendChild(style);
+    renderFields(style, [
+      { key: 'position', label: t('m_pos'), type: 'seg', half: true, def: st.position || 'center', options: [['left', t('m_left')], ['center', t('m_center')], ['right', t('m_right')]] },
+      { key: 'size', label: t('m_size'), type: 'seg', half: true, def: st.size || 'm', options: [['s', t('m_s')], ['m', t('m_m')], ['l', t('m_l')]] },
+      { key: 'labels', label: t('m_labels'), type: 'bool', def: st.labels !== false },
+    ], { position: st.position || 'center', size: st.size || 'm', labels: st.labels !== false }, this._hass, (k, v) => {
+      const n = { ...(c.menu_style || {}), [k]: v };
+      if (n.position === 'center') delete n.position; if (n.size === 'm') delete n.size; if (n.labels !== false) delete n.labels;
+      if (Object.keys(n).length) c.menu_style = n; else delete c.menu_style;
+      this.emit();
+    });
+    this.listEditor(pane, 'menu', (b, i) => b.name || `${t('b_custom')} ${i + 1}`, b => {
+      const a = (b.tap_action && b.tap_action.action) || 'none';
+      const s = [{ key: 'name', label: t('name'), type: 'text', half: true }, { key: 'icon', label: t('icon'), type: 'icon', half: true, placeholder: 'mdi:garage' },
+        { key: 'color', label: t('b_color'), type: 'color', half: true, def: '#e2e8f0' }, { key: 'entity', label: t('b_state'), type: 'entity', half: true },
+        { key: 'tap_action.action', label: t('action'), type: 'select', rebuild: true, def: a,
+          options: [['none', t('a_none')], ['more-info', t('a_more')], ['toggle', t('a_toggle')], ['navigate', t('a_nav')], ['url', t('a_url')], ['perform-action', t('a_call')], ['fire-dom-event', t('a_dom')]] }];
       if (a === 'more-info' || a === 'toggle') s.push({ key: 'tap_action.entity', label: t('entity'), type: 'entity' });
       if (a === 'navigate') s.push({ key: 'tap_action.navigation_path', label: t('nav_path'), type: 'text' });
       if (a === 'url') s.push({ key: 'tap_action.url_path', label: t('url'), type: 'text' });
       if (a === 'perform-action') s.push({ key: 'tap_action.perform_action', label: t('service'), type: 'text' }, { key: 'tap_action.target.entity_id', label: t('target_e'), type: 'entity' }, { key: 'tap_action.data', label: t('data'), type: 'textarea', json: true, placeholder: '{}' });
       if (a === 'fire-dom-event') s.push({ key: 'tap_action.browser_mod', label: 'browser_mod (JSON)', type: 'textarea', json: true, placeholder: '{"service": "browser_mod.popup", "data": {"title": "Garage", "content": {"type": "entities", "entities": ["cover.garage"]}}}' });
       return s;
-    }, () => ({ type: 'custom', name: '', icon: 'mdi:gesture-tap', tap_action: { action: 'none' } }));
-    // "type: custom" is the default and need not be stored
-    for (const b of this._config.menu) if (b.type === 'custom' && !Object.keys(b).some(k => k !== 'type')) delete b.type;
+    }, () => ({ name: '', icon: 'mdi:gesture-tap', tap_action: { action: 'none' } }));
   }
 }
 

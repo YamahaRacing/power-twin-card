@@ -6,22 +6,15 @@ export function demoConfig(lang) {
   const bind = (id, entity) => { const o = scene.objects.find(x => x.id === id); if (o) o.entity = entity; };
   bind('pv_carport', 'sensor.demo_pv_carport'); bind('pv_field', 'sensor.demo_pv_ground');
   bind('heatpump', 'sensor.demo_heatpump_power'); bind('wallbox', 'sensor.demo_wallbox_power');
-  const room = (k, name, icon, extra = {}) => ({ name, icon, light: `light.demo_${k}`, climate: `climate.demo_${k}`, ...extra });
   return {
     type: 'custom:power-twin-card', title: de ? 'Zuhause' : 'Home', weather: 'weather.demo', language: lang,
     scene,
-    rooms: [
-      room('living', de ? 'Wohnzimmer' : 'Living room', 'mdi:sofa', { lights: ['light.demo_living_floor', 'light.demo_living_shelf'], covers: ['cover.demo_living'] }),
-      room('kitchen', de ? 'Küche' : 'Kitchen', 'mdi:silverware-fork-knife'),
-      room('bedroom', de ? 'Schlafzimmer' : 'Bedroom', 'mdi:bed'),
-      room('kids', de ? 'Kinderzimmer' : 'Kids room', 'mdi:teddy-bear'),
-      room('office', de ? 'Büro' : 'Office', 'mdi:desk', { windows: ['binary_sensor.demo_office_window'] }),
-      room('bath', de ? 'Bad' : 'Bathroom', 'mdi:shower'),
-    ],
+    // icons are built-in names here because the demo page has no <ha-icon>; in Home Assistant use mdi:… names
     menu: [
-      { type: 'rooms' }, { type: 'energy' },
-      { name: de ? 'Garage' : 'Garage', icon: 'mdi:garage', tap_action: { action: 'toggle', entity: 'cover.demo_garage' } },
-      { name: 'Popup', icon: 'mdi:card-text', tap_action: { action: 'fire-dom-event', browser_mod: { service: 'browser_mod.popup', data: { title: 'Hello', content: 'browser_mod popup' } } } },
+      { name: de ? 'Licht' : 'Lights', icon: 'bulb', color: '#fde68a', tap_action: { action: 'toggle', entity: 'light.demo_living' } },
+      { name: de ? 'Heizung' : 'Heating', icon: 'thermo', color: '#fb923c', tap_action: { action: 'more-info', entity: 'climate.demo_living' } },
+      { name: de ? 'Verlauf' : 'History', icon: 'chart', color: '#7dd3fc', tap_action: { action: 'navigate', navigation_path: '#history' } },
+      { name: 'Popup', icon: 'info', color: '#c084fc', tap_action: { action: 'fire-dom-event', browser_mod: { service: 'browser_mod.popup', data: { title: 'Hello', content: 'browser_mod popup' } } } },
     ],
   };
 }

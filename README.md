@@ -1,0 +1,241 @@
+# Power Twin
+
+[![GitHub release](https://img.shields.io/github/v/release/YamahaRacing/power-twin-card?style=flat-square)](https://github.com/YamahaRacing/power-twin-card/releases)
+[![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg?style=flat-square)](https://github.com/hacs/integration)
+[![HACS validation](https://img.shields.io/github/actions/workflow/status/YamahaRacing/power-twin-card/validate.yml?label=HACS&style=flat-square)](https://github.com/YamahaRacing/power-twin-card/actions/workflows/validate.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=flat-square)](LICENSE)
+
+A **live digital twin of your house and property** for Home Assistant. A
+three.js scene shows your buildings, PV arrays, battery, heat pump, wallbox and
+grid connection, with animated power flow between them. Sun, moon, seasons and
+weather come from Home Assistant.
+
+Your own property is drawn in a **visual configurator** inside the card editor.
+Drag buildings, rotate them, edit the lot outline and add trees, hedges, paths
+and surfaces. You never write any code; the scene is stored as plain card YAML.
+
+![Power Twin at daytime: house, garage, carport, three PV arrays and live power flow](docs/card-day.jpg)
+
+<details>
+<summary>More screenshots: night and snow, energy panel, configurator</summary>
+
+**Night and snow**: the moon follows its real position, and lights and the door lamp switch on.
+
+![The same property at night with snow](docs/card-night-snow.jpg)
+
+**Energy panel**: live balance, a 24 h chart from the recorder and the device list.
+
+![Energy panel with statistics and 24 h chart](docs/energy.jpg)
+
+**Configurator**: plan view with handles, properties of the selected object and a live 3D preview.
+
+![Scene configurator in full screen mode](docs/configurator.jpg)
+
+</details>
+
+> This is a **custom dashboard card** (frontend plugin). It is not an integration and not a Supervisor add-on.
+
+## Features
+
+- 🏡 **Configurable 3D scene**: houses and outbuildings with gable, hip, shed, flat or pyramid roofs; windows per side; doors and garage doors; carports.
+- ☀️ **PV arrays** on any roof face, on flat roofs (tilted rows) or on ground mounts.
+- 🔋 **Battery** with state of charge, **heat pump**, **wallbox** with car, **grid** as mast or meter box.
+- ⚡ **Animated power flow**: lines to and from the house; direction and speed follow the live values.
+- 🌗 **Real sun and moon position** from your HA location, **seasons** (grass, snow) and **weather** (clouds, rain, snow, fog, lightning, wind) from a `weather.*` entity.
+- 🧭 **Visual configurator** in the card editor: plan with snap and handles, lot polygon, 3D preview with time and weather simulation, full screen mode.
+- 🛋️ **Rooms panel**: tiles for lights, climate, covers and window contacts, with a detail view.
+- 📊 **Energy panel**: live balance plus a 24 h history chart.
+- 🔘 **Bottom menu** with your own buttons: more-info, toggle, navigate, URL, perform-action or `fire-dom-event` (for example to open a browser_mod popup).
+- 🌍 English and German, picked from the HA language.
+- 📦 A single self-contained JS file (three.js is bundled).
+
+## Installation
+
+### HACS (custom repository)
+
+1. Open **HACS → ⋮ → Custom repositories**.
+2. Add `https://github.com/YamahaRacing/power-twin-card` with category **Dashboard**.
+3. Install **Power Twin** and reload the browser.
+
+HACS adds the resource automatically. If it does not, add it under
+**Settings → Dashboards → ⋮ → Resources**:
+URL `/hacsfiles/power-twin-card/power-twin-card.js`, type **JavaScript Module**.
+
+### Manual
+
+1. Download `power-twin-card.js` from the [latest release](https://github.com/YamahaRacing/power-twin-card/releases) and copy it to `config/www/`.
+2. Add the resource `/local/power-twin-card.js` (type **JavaScript Module**).
+
+## Quick start
+
+Add a card and pick **Power Twin** from the card picker. The card starts with a
+sample property and tries to match your power sensors. Then open the **Scene**
+tab of the editor and draw your own property.
+
+The card works best on its own dashboard view in **panel** mode. By default it
+fills the screen height; set `height` to change that.
+
+## Configuration
+
+```yaml
+type: custom:power-twin-card
+title: Home              # "" hides the header
+weather: weather.home    # optional: clouds, rain, snow, temperature
+language: en             # en | de (default: HA language)
+quality: auto            # auto | low | high
+height: 600px            # any CSS height
+scene:
+  north: 0               # compass direction of the plan's "up", degrees
+  lot: [[-20, -15], [20, -15], [20, 15], [-20, 15]]
+  objects:
+    - type: house
+      id: house
+      name: House
+      entity: sensor.house_power   # optional; otherwise PV + grid + battery
+      x: 0
+      z: 0
+      rot: 0
+      w: 11
+      d: 8.5
+      floors: 2
+      roof: gable
+    - type: pv
+      id: pv_roof
+      entity: sensor.pv_power
+      mount: roof
+      "on": house
+      face: front
+      rows: 2
+      cols: 7
+    - type: battery
+      id: battery
+      entity: sensor.battery_power
+      soc_entity: sensor.battery_soc
+      x: 7
+      z: 2
+    - type: grid
+      id: grid
+      entity: sensor.grid_power
+      x: -14
+      z: 12
+rooms:
+  - name: Living
+    icon: mdi:sofa
+    light: light.living
+    climate: climate.living
+menu:
+  - type: rooms
+  - type: energy
+  - type: custom
+    name: Garage
+    icon: mdi:garage
+    tap_action:
+      action: toggle
+      entity: cover.garage
+```
+
+Quote the key `"on"` in YAML. Unquoted, YAML reads it as `true`. The
+configurator writes it correctly for you.
+
+### Coordinates
+
+All sizes are in **metres**. On the plan, `x` points right and `z` points down.
+`rot` turns an object clockwise in degrees. The **front** of a building faces
+`+z` before it is rotated. `north` sets which compass direction the plan's
+up-axis points to (0 = north, 90 = east). Sun and shadows depend on it.
+
+### Power sign conventions
+
+| Object   | Positive value means | Use `invert: true` if your sensor… |
+|----------|----------------------|------------------------------------|
+| `pv`     | production           | –                                  |
+| `grid`   | import from the grid | reports export as positive         |
+| `battery`| discharging          | reports charging as positive       |
+| `heatpump`, `wallbox` | consumption | –                            |
+
+Units W, kW and MW are converted automatically.
+
+### Scene objects
+
+Every object has `type`, `id` (unique) and, except polylines, `x`, `z` and `rot`.
+
+| Type | Main options |
+|------|--------------|
+| `house` | `name`, `entity` (house consumption), `w`, `d`, `floors` (1–4), `roof` (`gable`, `hip`, `shed`, `flat`, `pyramid`), `pitch`, `overhang`, `wall_color`, `roof_color`, `windows: {front, back, left, right}`, `door` (`front`/`back`/`left`/`right`/`none`), `door_type` (`door`/`garage`) |
+| `building` | as `house`, without `entity`. Garages, sheds, workshops |
+| `carport` | `w`, `d`, `h`, `roof` (`flat`, `shed`, `gable`), `pitch`, `color`, `roof_color` |
+| `pv` | `entity`, `mount` (`roof`/`ground`), `rows`, `cols`, `tilt`, `portrait`. Roof: `on` (id of a house, building or carport), `face` (`front`/`back`/`top`), `offset_u`, `offset_v`. Ground: `x`, `z`, `rot`, `stack`, `row_gap`, `height` |
+| `battery` | `entity`, `soc_entity`, `invert` |
+| `grid` | `entity`, `invert`, `style` (`mast`/`box`) |
+| `heatpump` | `entity` |
+| `wallbox` | `entity`, `car` (bool), `car_color` |
+| `tree` | `kind` (`deciduous`, `conifer`, `blue`, `slim`), `size` |
+| `hedge` | `points: [[x, z], …]`, `height`, `width` |
+| `path` | `points`, `width`, `surface` (`gravel`, `paving`, `asphalt`, `sand`) |
+| `area` | `points` (polygon), `surface` (`paving`, `gravel`, `asphalt`, `sand`, `deck`, `water`, `meadow`) |
+
+### Rooms
+
+| Option | Description |
+|--------|-------------|
+| `name`, `icon` | Tile label and icon |
+| `light` | Main light (`light.*` or `switch.*`). Tapping the tile turns it on, or everything off |
+| `lights` | Further lights (list) |
+| `climate` | `climate.*` entity, shown with ± buttons |
+| `temperature` | Temperature sensor, if no climate entity |
+| `covers` | List of `cover.*` entities |
+| `windows` | List of window or door contacts |
+
+### Menu
+
+`menu` is a list of buttons at the bottom of the card. `type: rooms` and
+`type: energy` open the built-in panels. `type: custom` runs a `tap_action`:
+
+```yaml
+menu:
+  - type: custom
+    name: Cameras
+    icon: mdi:cctv
+    tap_action:
+      action: navigate
+      navigation_path: /dashboard-cams
+  - type: custom
+    name: Popup
+    icon: mdi:card-text
+    tap_action:
+      action: fire-dom-event
+      browser_mod:
+        service: browser_mod.popup
+        data:
+          title: Garage
+          content:
+            type: entities
+            entities: [cover.garage]
+```
+
+Supported actions: `more-info`, `toggle`, `navigate`, `url`, `perform-action`
+(also `call-service`) and `fire-dom-event`. The `fire-dom-event` action works
+with [browser_mod](https://github.com/thomasloven/hass-browser_mod), so you can
+open your own popups.
+
+## Development
+
+```bash
+npm install
+npm run build      # -> dist/power-twin-card.js
+npm run watch      # rebuild on change
+```
+
+A demo with invented entities runs without Home Assistant:
+
+```bash
+python -m http.server 8772
+# open http://localhost:8772/demo/
+```
+
+Demo URL parameters: `?lang=de`, `?edit` (opens the editor), `?hour=21`,
+`?weather=snowy` (also `rainy`, `fog`, `lightning`, `cloudy`, …).
+
+## License
+
+MIT © 2026 YamahaRacing. Bundles [three.js](https://threejs.org) (MIT).

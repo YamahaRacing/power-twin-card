@@ -1,0 +1,16 @@
+{
+  "name": "power-twin-card",
+  "version": "0.1.0",
+  "description": "Live digital twin of your house and property for Home Assistant: a 3D scene with power flows, rooms and a visual property configurator.",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "watch": "node build.mjs --watch"
+  },
+  "devDependencies": {
+    "esbuild": "^0.21.5",
+    "three": "0.160.0"
+  }
+}

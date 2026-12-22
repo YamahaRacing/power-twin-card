@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Power Twin – demo</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #e8ebf0; font-family: system-ui, "Segoe UI", Roboto, sans-serif; }
+  header { display: flex; align-items: center; gap: 10px; padding: 8px 14px; background: #12172d; color: #fff; font-size: 14px; }
+  header b { font-size: 15px; } header .sp { flex: 1; }
+  header button { font: inherit; border: 1px solid rgba(255,255,255,.25); background: transparent; color: #fff; padding: 5px 10px; border-radius: 8px; cursor: pointer; }
+  header button.on { background: #f5a524; color: #111; border-color: transparent; }
+  main { display: grid; grid-template-columns: 1fr; gap: 12px; padding: 12px; height: calc(100% - 46px); box-sizing: border-box; }
+  main.edit { grid-template-columns: minmax(0, 1fr) minmax(420px, 640px); }
+  .ed { display: none; background: #fff; border-radius: 12px; padding: 14px; overflow: auto; box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+  main.edit .ed { display: block; }
+  power-twin-card { --pt-height: calc(100vh - 70px); }
+</style>
+</head>
+<body>
+<header><b>Power Twin</b><span>demo · invented property, simulated values</span><span class="sp"></span>
+  <button data-lang="en" class="on">EN</button><button data-lang="de">DE</button><button id="edit">Editor</button></header>
+<main><power-twin-card></power-twin-card><div class="ed"></div></main>
+<script type="module">
+  import '../dist/power-twin-card.js';
+  import { createHass, simulate } from './mock-hass.js';
+  import { demoConfig } from './demo-config.js';
+
+  const Q = new URLSearchParams(location.search);
+  let lang = Q.get('lang') || 'en';
+  // ?hour=12.5 shows a fixed time of day (values and light), ?weather=rainy a fixed weather
+  const fixedHour = Q.has('hour') ? +Q.get('hour') : null;
+  const when = () => { const d = new Date(); if (fixedHour != null) d.setHours(Math.floor(fixedHour), Math.round(fixedHour % 1 * 60)); return d; };
+  const card = document.querySelector('power-twin-card'), main = document.querySelector('main'), edBox = document.querySelector('.ed');
+  let hass = createHass(lang), config = demoConfig(lang), editor = null;
+  card.setConfig(config); card.hass = hass;
+  hass._on(h => { hass = h; card.hass = h; if (editor) editor.hass = h; });
+  setInterval(() => { simulate(when()); hass._bump(); }, 2000);
+  simulate(when()); hass._bump();
+  if (fixedHour != null || Q.has('weather')) setTimeout(() => card._twin.setSim({ hour: fixedHour, weather: Q.get('weather') || null }), 50);
+  card.addEventListener('hass-more-info', e => console.log('[demo] more-info', e.detail.entityId));
+  window.addEventListener('ll-custom', e => console.log('[demo] ll-custom', e.detail));
+
+  function setLang(l) {
+    lang = l; document.querySelectorAll('[data-lang]').forEach(b => b.classList.toggle('on', b.dataset.lang === l));
+    hass.language = l; hass.locale = { language: l }; config = { ...config, language: l }; card.setConfig(config); card.hass = { ...hass };
+    if (editor) { editor.setConfig(config); }
+  }
+  document.querySelectorAll('[data-lang]').forEach(b => b.onclick = () => setLang(b.dataset.lang));
+  if (lang !== 'en') setLang(lang);
+  document.getElementById('edit').onclick = e => {
+    const on = !main.classList.contains('edit'); main.classList.toggle('edit', on); e.target.classList.toggle('on', on);
+    if (on && !editor) {
+      editor = document.createElement('power-twin-card-editor'); editor.hass = hass; editor.setConfig(config);
+      editor.addEventListener('config-changed', ev => { config = ev.detail.config; card.setConfig(config); });
+      edBox.appendChild(editor);
+    }
+  };
+  if (new URLSearchParams(location.search).has('edit')) document.getElementById('edit').click();
+  window.demo = { get card() { return card; }, get editor() { return editor; }, get config() { return config; } };
+</script>
+</body>
+</html>

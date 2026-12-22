@@ -13,7 +13,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { buildWorld } from './builder.js';
 import { normScene, balance } from './model.js';
 
-const RAD = Math.PI / 180, WAVE = 5, TILT = .5;
+const RAD = Math.PI / 180, WAVE = 2.6, TILT = .5;
 const WHITE = new THREE.Color(0xf4f7fb), LED_OK = new THREE.Color(0x35e07a), LED_LOW = new THREE.Color(0xf59e0b);
 
 // [cloud 0..1, rain 0..1, snow 0..1, fog 0..1, lightning] per Home Assistant weather state
@@ -55,11 +55,12 @@ const DAY = { sky: ['#3f9cf2', '#c4e6ff'], hemi: [0xcfe6ff, 0x55683f, 1.35], sun
 
 const lineShader = {
   vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  // soft dashes that travel along the cable; between them only a faint trace stays
   fragmentShader: `uniform vec3 uColor; uniform float uReps, uPhase, uW, uGain; varying vec2 vUv;
     void main() {
-      float wave = .5 + .5 * sin(6.2831853 * (vUv.x * uReps - uPhase)); wave = wave * wave * (3.0 - 2.0 * wave);
-      float d = abs(vUv.y * 2.0 - 1.0), body = 1.0 - smoothstep(uW * .45, uW, d);
-      gl_FragColor = vec4(uColor * (.82 + uGain * wave), body * (.62 + .38 * wave));
+      float x = fract(vUv.x * uReps - uPhase), pulse = smoothstep(0.0, .3, x) * (1.0 - smoothstep(.5, .95, x));
+      float d = abs(vUv.y * 2.0 - 1.0), body = 1.0 - smoothstep(uW * .35, uW, d);
+      gl_FragColor = vec4(uColor * (1.0 + uGain * pulse), body * (.1 + .9 * pulse));
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }`,
@@ -234,13 +235,13 @@ export class TwinScene {
   // ------------------------------------------------------------- flows
   addFlow(id, f) {
     const len = f.curve.getLength(), seg = Math.max(60, Math.round(len * 8));
-    const edge = new THREE.Mesh(bandGeo(f.curve, .36, seg), new THREE.MeshBasicMaterial({ color: 0x0d111c, side: THREE.DoubleSide, transparent: true, opacity: .5, depthWrite: false }));
+    const edge = new THREE.Mesh(bandGeo(f.curve, .17, seg), new THREE.MeshBasicMaterial({ color: 0x0d111c, side: THREE.DoubleSide, transparent: true, opacity: .55, depthWrite: false }));
     edge.renderOrder = 1;
-    const core = new THREE.Mesh(bandGeo(f.curve, .12, seg), new THREE.MeshBasicMaterial({ color: f.color, side: THREE.DoubleSide, transparent: true, depthWrite: false }));
+    const core = new THREE.Mesh(bandGeo(f.curve, .075, seg), new THREE.MeshBasicMaterial({ color: f.color, side: THREE.DoubleSide, transparent: true, depthWrite: false }));
     core.position.y = .012; core.renderOrder = 2;
     const mat = new THREE.ShaderMaterial({ ...lineShader, transparent: true, depthWrite: false, side: THREE.DoubleSide,
       uniforms: { uColor: { value: new THREE.Color(f.color) }, uReps: { value: Math.max(1, len / WAVE) }, uPhase: { value: 0 }, uW: { value: .5 }, uGain: { value: .3 } } });
-    const glow = new THREE.Mesh(bandGeo(f.curve, .84, seg), mat); glow.position.y = .024; glow.renderOrder = 3; glow.visible = false;
+    const glow = new THREE.Mesh(bandGeo(f.curve, .24, seg), mat); glow.position.y = .024; glow.renderOrder = 3; glow.visible = false;
     this.world.add(edge, core, glow);
     this.flows[id] = { ...f, glow, core, mat, phase: 0, colorC: new THREE.Color(f.color), power: 0 };
   }
@@ -426,7 +427,7 @@ export class TwinScene {
       f.glow.visible = on; f.core.material.color.copy(f.colorC).multiplyScalar(on ? .9 : .42); f.core.material.opacity = on ? 1 : .6;
       if (!on) continue;
       f.phase = (f.phase + Math.sign(f.power) * dt * (1.2 + 3.2 * k) / WAVE) % 1000;
-      u.uPhase.value = f.phase; u.uW.value = .36 + .64 * k; u.uGain.value = .28 + .3 * k; u.uColor.value.copy(f.colorC).lerp(WHITE, .22);
+      u.uPhase.value = f.phase; u.uW.value = .7 + .3 * k; u.uGain.value = .5 + .9 * k; u.uColor.value.copy(f.colorC).lerp(WHITE, .12);
     }
     for (const bt of this.built.batteries) {
       // light bar: lit segments = charge level; a running light shows charging (up) or discharging (down)

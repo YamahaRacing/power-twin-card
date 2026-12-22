@@ -229,7 +229,7 @@ export function buildWorld(cfg, opt = {}) {
     }
     lamp(g, 0, h - .3, 0, 18);
     keepRect(o, w + .4, d + .4);
-    return { g, planes, height: top + .3 };
+    return { g, planes, height: top + .3, w, d, open: true };
   }
 
   // --------------------------------------------------------------- PV
@@ -260,8 +260,14 @@ export function buildWorld(cfg, opt = {}) {
       modules(host.g, basis, c, o.cols, o.rows, o.portrait !== false, mat);
       host.g.updateMatrixWorld(true);
       const center = host.g.localToWorld(c.clone());
-      const eave = host.g.localToWorld(c.clone().addScaledVector(basis.v, -(pl.flat ? 0 : pl.lv / 2)).addScaledVector(basis.n, .05));
-      return { anchor: center, eave, height: center.y + .6, group: host.g };
+      const el = c.clone().addScaledVector(basis.v, -(pl.flat ? 0 : pl.lv / 2)).addScaledVector(basis.n, .05), eave = host.g.localToWorld(el.clone());
+      // the cable leaves the roof at the nearest corner of the building instead of crossing the facade and its windows
+      let down = null;
+      if (host.w) {
+        const sx = el.x >= 0 ? 1 : -1, sz = el.z >= 0 ? 1 : -1, cx = sx * (host.w / 2 - .15), wz = sz * (host.d / 2 + (host.open ? -.15 : .07));
+        down = [new THREE.Vector3(cx, el.y, el.z), new THREE.Vector3(cx, pl.flat ? el.y : Math.max(.5, el.y - .35), wz), new THREE.Vector3(cx, G, wz)].map(q => host.g.localToWorld(q));
+      }
+      return { anchor: center, eave, down, height: center.y + .6, group: host.g };
     }
     const g = group(o.x, o.z, o.rot), tilt = (o.tilt ?? 25) * RAD, stack = Math.max(1, o.stack || 2), mh = o.portrait !== false ? MODULE[1] : MODULE[0];
     const depth = mh * stack, rows = Math.max(1, o.rows || 1), gap = o.row_gap || 2.2, rowD = depth * Math.cos(tilt), H = o.height ?? .8;
@@ -447,29 +453,39 @@ export function buildWorld(cfg, opt = {}) {
 
   // --------------------------------------------------------------- hub on the main house and flow lines
   const house = objs.find(o => o.type === 'house'), hb = house && built[house.id];
+  const flowObjs = objs.filter(o => FLOW_TYPES[o.type] && built[o.id] && built[o.id].anchor);
   if (hb) {
-    const lx = hb.w / 2 - Math.min(1.2, hb.w / 4), hubL = new THREE.Vector3(lx, .82, hb.d / 2 + .12);
-    box(.9, .56, .2, M(0x6f757d, { metalness: .3, roughness: .5 }), hb.g, lx, .82, hb.d / 2 + .1);
-    out.hub = hb.g.localToWorld(hubL.clone());
-    out.hubOut = hb.g.localToWorld(new THREE.Vector3(lx, G, hb.d / 2 + .9));
+    // house connection: a small meter cabinet on a free piece of the front wall, cables enter through a duct at its foot
+    const low = (Array.isArray(house.openings) ? house.openings : autoOpenings(house)).filter(q => q && q.side === 'front' && (+q.y || 0) < 1.5);
+    const free = u => !low.some(q => Math.abs((+q.u || 0) - u) < (+q.w || 1) / 2 + .45);
+    let lx = null;
+    for (let u = hb.w / 2 - .5; u >= -hb.w / 2 + .5 && lx == null; u -= .25) if (free(u)) lx = u;
+    const side = lx == null, dw = Math.max(.5, flowObjs.length * .2 + .2), cab = M(0xe3e6ea, { roughness: .5 }), cabD = M(0xc2c8cf, { roughness: .45, metalness: .2 }), duct = M(0x3a3f47);
+    const put = (m, a, y, o) => { if (side) m.position.set(hb.w / 2 + o, y, a); else m.position.set(a, y, hb.d / 2 + o); return m; };
+    const fb = (wd, h, th, mat, a, y, o) => put(box(side ? th : wd, h, side ? wd : th, mat, hb.g, 0, 0, 0), a, y, o);
+    const at = side ? hb.d / 2 - .6 : lx;
+    fb(.44, .62, .13, cab, at, 1.0, .065); fb(.36, .5, .02, cabD, at, 1.0, .14); fb(.07, .56, .06, duct, at, .42, .04);
+    fb(dw, .1, .3, duct, at, .05, .16).castShadow = false;
+    const loc = (a, y, o) => hb.g.localToWorld(put(new THREE.Object3D(), a, y, o).position.clone());
+    out.hub = loc(at, G, .2); out.hubOut = loc(at, G, 1.1);
+    out.hubSide = hb.g.localToWorld(side ? new THREE.Vector3(hb.w / 2, 0, at + 1) : new THREE.Vector3(at + 1, 0, hb.d / 2)).sub(hb.g.localToWorld(side ? new THREE.Vector3(hb.w / 2, 0, at) : new THREE.Vector3(at, 0, hb.d / 2)));
   }
   if (out.hub) {
-    const V = (x, y, z) => new THREE.Vector3(x, y, z);
-    let lane = 0;
-    for (const o of objs) {
+    const V = (x, y, z) => new THREE.Vector3(x, y, z), H = out.hubOut, hub = out.hub, S = out.hubSide, n = flowObjs.length;
+    flowObjs.forEach((o, i) => {
       const role = FLOW_TYPES[o.type], b = built[o.id];
-      if (!role || !b || !b.anchor) continue;
-      const a = b.anchor, off = (lane++ % 5 - 2) * .35, H = out.hubOut, hub = out.hub;
-      const pts = [];
-      if (o.type === 'pv' && o.mount !== 'ground') { pts.push(a.clone(), b.eave.clone(), V(b.eave.x, G, b.eave.z)); }
-      else { pts.push(a.clone(), V(a.x, G, a.z)); }
-      const last = pts[pts.length - 1];
-      pts.push(V(last.x, G, H.z + off), V(H.x + off, G, H.z + off), V(hub.x + off, G, hub.z), V(hub.x + off, hub.y, hub.z));
-      const clean = pts.filter((p, i) => i === 0 || p.distanceTo(pts[i - 1]) > .05);
-      if (clean.length < 2) continue;
+      const a = b.anchor, off = (i - (n - 1) / 2) * .26, pts = [];
+      if (o.type === 'pv' && o.mount !== 'ground') pts.push(a.clone(), b.eave.clone(), ...(b.down || [V(b.eave.x, G, b.eave.z)]));
+      else pts.push(a.clone(), V(a.x, G, a.z));
+      // lanes run side by side to a point in front of the cabinet and close up as they enter the duct
+      const last = pts[pts.length - 1], lane = H.clone().addScaledVector(S, off), end = hub.clone().addScaledVector(S, off * .6);
+      const ax = Math.abs(S.x) >= Math.abs(S.z);                      // cabinet wall runs along world x
+      pts.push(ax ? V(last.x, G, lane.z + off) : V(lane.x + off, G, last.z), ax ? V(lane.x, G, lane.z + off) : V(lane.x + off, G, lane.z), end);
+      const clean = pts.filter((q, j) => j === 0 || q.distanceTo(pts[j - 1]) > .05);
+      if (clean.length < 2) return;
       out.flows[o.id] = { curve: route(clean), color: FLOW_COLORS[o.type], dir: role === 'source' ? 1 : -1, type: o.type };
-      for (let i = 0; i <= 40; i++) { const p = out.flows[o.id].curve.getPointAt(i / 40); if (p.y < 1) noGrass.push([p.x, p.z, .6]); }
-    }
+      for (let j = 0; j <= 40; j++) { const q = out.flows[o.id].curve.getPointAt(j / 40); if (q.y < 1) noGrass.push([q.x, q.z, .45]); }
+    });
   }
 
   // --------------------------------------------------------------- labels and pick boxes

@@ -209,7 +209,7 @@ export function buildWorld(cfg, opt = {}) {
 
   function carport(o) {
     const g = group(o.x, o.z, o.rot), w = o.w, d = o.d, h = o.h || 2.5, post = M(o.color || '#8a5a36'), rmat = M(o.roof_color || '#3c4049', { snow: .92 });
-    const nx = Math.max(2, Math.ceil(w / 4) + 1);
+    const nx = Math.max(2, Math.ceil(w / 6.5) + 1);                  // a double carport spans its 6 m without a post between the cars
     for (let i = 0; i < nx; i++) for (const sz of [-1, 1]) box(.16, h, .16, post, g, -w / 2 + .15 + (w - .3) * i / (nx - 1), h / 2, sz * (d / 2 - .15));
     for (const sz of [-1, 1]) box(w, .24, .14, post, g, 0, h - .1, sz * (d / 2 - .15));
     const planes = {}, s = Math.tan((o.pitch || 12) * RAD);
@@ -323,16 +323,56 @@ export function buildWorld(cfg, opt = {}) {
     g.updateMatrixWorld(true);
     return { anchor: g.localToWorld(new THREE.Vector3(.4, .5, -.25)), height: 1.6, group: g };
   }
+  /** Compact electric car, nose towards +z, with a charging cable to the wallbox behind it. */
+  function car(g, color, z0) {
+    const c = new THREE.Group(); c.position.z = z0; g.add(c);
+    const paint = M(color, { metalness: .55, roughness: .3, flatShading: false, snow: .7, envMap: opt.envTex || null, envMapIntensity: .6 });
+    const glass = new THREE.MeshStandardMaterial({ color: 0x18222e, roughness: .08, metalness: .8, envMap: opt.envTex || null });
+    const trimD = M(0x1b1e23, { roughness: .7 }), tire = M(0x121316, { roughness: .9 }), rim = M(0xb9c0c8, { metalness: .7, roughness: .3 });
+    const W = 1.78, wz = 1.34, wr = .34;
+    // side profile (z along the car, y up) with wheel arches, extruded across the width
+    const extr = (shape, width, mat, bevel = .04) => {
+      const geo = new THREE.ExtrudeGeometry(shape, { depth: width - bevel * 2, bevelEnabled: bevel > 0, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 2, curveSegments: 10 });
+      geo.rotateY(-Math.PI / 2); geo.translate(width / 2 - bevel, 0, 0); geo.computeVertexNormals();
+      return mesh(geo, mat, c);
+    };
+    const body = new THREE.Shape();
+    body.moveTo(-2.08, .3); body.lineTo(-wz - .43, .3); body.absarc(-wz, wr, .43, Math.PI, 0, true); body.lineTo(wz - .43, .3); body.absarc(wz, wr, .43, Math.PI, 0, true);
+    body.lineTo(2.06, .3); body.quadraticCurveTo(2.17, .34, 2.15, .58); body.quadraticCurveTo(2.1, .76, 1.7, .82); body.lineTo(.98, .9);
+    body.lineTo(-1.82, .93); body.quadraticCurveTo(-2.14, .9, -2.15, .66); body.quadraticCurveTo(-2.17, .36, -2.08, .3);
+    extr(body, W, paint);
+    const cabin = new THREE.Shape();
+    cabin.moveTo(1.02, .88); cabin.lineTo(.3, 1.38); cabin.quadraticCurveTo(.2, 1.44, 0, 1.45); cabin.lineTo(-1.1, 1.43); cabin.quadraticCurveTo(-1.3, 1.41, -1.42, 1.3); cabin.lineTo(-1.9, .92); cabin.closePath();
+    extr(cabin, W - .22, glass, .03);
+    const roof = new THREE.Shape();
+    roof.moveTo(.34, 1.37); roof.quadraticCurveTo(.2, 1.47, 0, 1.475); roof.lineTo(-1.1, 1.455); roof.quadraticCurveTo(-1.32, 1.43, -1.45, 1.3); roof.lineTo(-1.36, 1.3); roof.quadraticCurveTo(-1.26, 1.39, -1.1, 1.4); roof.lineTo(0, 1.42); roof.quadraticCurveTo(.15, 1.42, .26, 1.34); roof.closePath();
+    extr(roof, W - .2, paint, .02);
+    for (const sx of [-1, 1]) {
+      // pillars, mirrors, sills
+      const pil = (z, y, len, ang) => { const m = box(.05, len, .09, paint, c, sx * (W / 2 - .125), y, z); m.rotation.x = ang; };
+      pil(.67, 1.13, .68, -.96); pil(-.38, 1.17, .52, 0); pil(-1.64, 1.12, .62, .9);
+      box(.16, .09, .2, paint, c, sx * (W / 2 + .03), .98, .78);
+      box(.04, .1, 2.1, trimD, c, sx * (W / 2 - .01), .33, 0);
+      for (const sz of [-1, 1]) {
+        const wh = mesh(new THREE.CylinderGeometry(wr, wr, .23, 20), tire, c, sx * (W / 2 - .13), wr, sz * wz); wh.rotation.z = Math.PI / 2;
+        const rm = mesh(new THREE.CylinderGeometry(.21, .21, .02, 10), rim, c, sx * (W / 2 - .01), wr, sz * wz); rm.rotation.z = Math.PI / 2; rm.castShadow = false;
+      }
+      const hl = new THREE.Mesh(new THREE.BoxGeometry(.42, .09, .06), new THREE.MeshBasicMaterial({ color: 0xf4f7ff, toneMapped: false })); hl.position.set(sx * .58, .68, 2.115); c.add(hl); out.aoHide.push(hl);
+    }
+    box(1.5, .16, .05, trimD, c, 0, .44, 2.14); box(1.5, .14, .05, trimD, c, 0, .42, -2.14);
+    const tail = new THREE.Mesh(new THREE.BoxGeometry(1.5, .055, .05), new THREE.MeshBasicMaterial({ color: 0xe11d2e, toneMapped: false })); tail.position.set(0, .8, -2.145); c.add(tail); out.aoHide.push(tail);
+    // charging cable from the wallbox to the port at the rear left
+    const port = new THREE.Vector3(-(W / 2 + .01), .78, -1.72 + z0), wb = new THREE.Vector3(-.12, 1.05, -1.82);
+    const cable = new THREE.CatmullRomCurve3([wb, new THREE.Vector3(-.5, .35, -1.75), new THREE.Vector3(-1.02, .3, -1.6 + z0 * .5), new THREE.Vector3(-1.02, .6, -1.7 + z0), port]);
+    mesh(new THREE.TubeGeometry(cable, 24, .025, 6), trimD, g).castShadow = false;
+    box(.05, .1, .1, trimD, g, port.x - .02, port.y, port.z);
+  }
   function wallbox(o) {
     const g = group(o.x, o.z, o.rot), dk = M(0x2b2f36);
     box(.12, 1.3, .12, M(0x8d949c), g, 0, .65, -1.9 * (o.car ? 1 : 0));
     box(.36, .5, .14, dk, g, 0, 1.2, -1.9 * (o.car ? 1 : 0) + .1);
     const led = new THREE.MeshBasicMaterial({ color: 0x86efac, toneMapped: false }); box(.2, .03, .02, led, g, 0, 1.3, -1.9 * (o.car ? 1 : 0) + .18);
-    if (o.car) {
-      const body = M(o.car_color || '#c8ccd2', { metalness: .4, roughness: .35, snow: .7 }), glass = M(0x1d2733, { roughness: .1, metalness: .6 });
-      box(1.8, .6, 4.3, body, g, 0, .55, .3); box(1.6, .5, 2.2, glass, g, 0, 1.1, .45); box(1.55, .06, 2, body, g, 0, 1.37, .45);
-      for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const wh = mesh(new THREE.CylinderGeometry(.34, .34, .25, 14), M(0x15171a), g, sx * .82, .34, .3 + sz * 1.4); wh.rotation.z = Math.PI / 2; }
-    }
+    if (o.car) car(g, o.car_color || '#c8ccd2', .45);
     keepRect(o, ...footprint(o));
     g.updateMatrixWorld(true);
     return { anchor: g.localToWorld(new THREE.Vector3(0, .9, -1.9 * (o.car ? 1 : 0) - .1)), height: o.car ? 2 : 1.8, group: g };

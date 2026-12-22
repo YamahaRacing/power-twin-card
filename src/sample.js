@@ -12,7 +12,7 @@ export function sampleScene(e = {}) {
       { type: 'pv', id: 'pv_field', name: e.de ? 'Freiflächen-PV' : 'Ground PV', mount: 'ground', x: -11, z: 10.5, rows: 1, cols: 8, stack: 2, tilt: 25 },
       { type: 'battery', id: 'battery', name: e.de ? 'Speicher' : 'Battery', x: 3, z: 2.2, ...(e.bat ? { entity: e.bat } : {}), ...(e.soc ? { soc_entity: e.soc } : {}) },
       { type: 'heatpump', id: 'heatpump', name: e.de ? 'Wärmepumpe' : 'Heat pump', x: -10.6, z: -2, rot: 90 },
-      { type: 'wallbox', id: 'wallbox', name: 'Wallbox', x: 9.5, z: 3.8, car: true },
+      { type: 'wallbox', id: 'wallbox', name: 'Wallbox', x: 8.3, z: 3.3, car: true },
       { type: 'grid', id: 'grid', name: e.de ? 'Netz' : 'Grid', x: -19, z: -12.5, style: 'mast', ...(e.grid ? { entity: e.grid } : {}) },
       { type: 'path', id: 'drive', surface: 'gravel', width: 3.4, points: [[9.5, -10.5], [9.5, -17.5]] },
       { type: 'path', id: 'walk', surface: 'paving', width: 1.2, points: [[-5, 1.8], [-5.5, 7], [-2, 13], [0, 16.5]] },

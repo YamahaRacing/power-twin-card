@@ -236,7 +236,8 @@ export class PtSceneEditor extends HTMLElement {
     const rect = this.svg.getBoundingClientRect();
     if (rect.width < 10 || rect.height < 10) return;
     { const a = rect.width / rect.height, cy = this.view.y + this.view.h / 2; this.view.h = this.view.w / a; this.view.y = cy - this.view.h / 2; }
-    const v = this.view, s = this._scene, u = v.w / 100, sel = this.sel, parts = [], t = this.t;
+    // u is the drawing unit for pins, handles and text: 1 % of the plan width, but never more than 8.5 px, so a large screen does not blow them up
+    const v = this.view, s = this._scene, u = v.w / rect.width * Math.min(rect.width / 100, 8.5), sel = this.sel, parts = [], t = this.t;
     this.svg.setAttribute('viewBox', `${v.x} ${v.y} ${v.w} ${v.h}`);
     // grid every 1 m and 5 m
     const g1 = [], g5 = [], x0 = Math.floor(v.x), x1 = Math.ceil(v.x + v.w), y0 = Math.floor(v.y), y1 = Math.ceil(v.y + v.h), fine = v.w < 130;
@@ -599,7 +600,7 @@ export class PtSceneEditor extends HTMLElement {
           ['sec_modules', [n('rows', 'rows', 1, { min: 1 }), n('cols', 'cols', 1, { min: 1 }), n('tilt', 'tilt', 1), port]]];
       }
       case 'battery': return [['sec_general', [name]], ['sec_sensor', [ent('entity', 'power_entity', 'bat_hint'), ent('soc_entity', 'soc_entity'), { key: 'invert', label: t('invert'), type: 'bool' }]], pos];
-      case 'grid': return [['sec_general', [name, { key: 'style', label: t('style'), type: 'seg', options: [['mast', t('s_mast')], ['box', t('s_box')]], def: o.style }]],
+      case 'grid': return [['sec_general', [name, { key: 'style', label: t('style'), type: 'seg', options: [['mast', t('s_mast')], ['box', t('s_box')]], def: o.style, rebuild: true, hint: o.style === 'box' ? t('box_hint') : '' }]],
         ['sec_sensor', [ent('entity', 'power_entity', 'grid_hint'), { key: 'invert', label: t('invert'), type: 'bool' }]], pos];
       case 'heatpump': return [['sec_general', [name]], ['sec_sensor', [ent('entity', 'power_entity')]], pos];
       case 'wallbox': return [['sec_general', [name]], ['sec_sensor', [ent('entity', 'power_entity')]], ['sec_look', [{ key: 'car', label: t('car'), type: 'bool', def: true }, col('car_color', 'car_color', { half: false })]], pos];

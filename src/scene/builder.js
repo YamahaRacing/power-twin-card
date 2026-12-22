@@ -1,7 +1,7 @@
 // Builds the 3D world from a normalised scene config (see model.js). Everything is created inside one group so a
 // scene can be rebuilt (editor) or disposed without touching anything else.
 import * as THREE from 'three';
-import { FLOW_TYPES, MODULE, bounds, inPoly, footprint, toPlan, autoOpenings } from './model.js';
+import { FLOW_TYPES, MODULE, bounds, inPoly, footprint, toPlan, autoOpenings, fromPlan } from './model.js';
 
 const RAD = Math.PI / 180;
 const G = .1;                                                       // height of flow lines above the ground
@@ -378,12 +378,23 @@ export function buildWorld(cfg, opt = {}) {
     return { anchor: g.localToWorld(new THREE.Vector3(0, .9, -1.9 * (o.car ? 1 : 0) - .1)), height: o.car ? 2 : 1.8, group: g };
   }
   function gridObj(o) {
-    const g = group(o.x, o.z, o.rot);
     if (o.style === 'box') {
-      box(.8, 1.2, .4, M(0x9aa0a8, { metalness: .2 }), g, 0, .6, 0); box(.84, .06, .44, dark, g, 0, 1.22, 0);
+      // house connection box: placed within 2 m of a wall it mounts on that wall and faces away from it, else it stands free
+      let x = o.x, z = o.z, rot = o.rot, best = 2;
+      for (const b of objs) {
+        if (b.type !== 'house' && b.type !== 'building') continue;
+        const [lx, lz] = fromPlan(b, o.x, o.z), hw = b.w / 2, hd = b.d / 2, cx = Math.max(-hw + .35, Math.min(hw - .35, lx)), cz = Math.max(-hd + .35, Math.min(hd - .35, lz));
+        for (const [dist, px, pz, turn] of [[Math.abs(lz - hd), cx, hd, 0], [Math.abs(lz + hd), cx, -hd, 180], [Math.abs(lx - hw), hw, cz, 270], [Math.abs(lx + hw), -hw, cz, 90]]) {
+          if (dist < best && Math.abs(lx) < hw + 2 && Math.abs(lz) < hd + 2) { best = dist; [x, z] = toPlan(b, px, pz); rot = (b.rot || 0) + turn; }
+        }
+      }
+      const g = group(x, z, rot), body = M(0xd9dde2, { roughness: .5 }), door = M(0xb4bbc3, { roughness: .45, metalness: .2 }), dk = M(0x3a3f47);
+      box(.46, .62, .16, body, g, 0, 1.0, .09); box(.38, .5, .02, door, g, 0, 1.0, .18); box(.06, .06, .03, dk, g, .13, 1.0, .195);
+      box(.07, .7, .06, dk, g, 0, .35, .05); box(.3, .08, .22, dk, g, 0, .04, .12).castShadow = false;
       g.updateMatrixWorld(true);
-      return { anchor: g.localToWorld(new THREE.Vector3(0, .3, .25)), height: 1.8, group: g };
+      return { anchor: g.localToWorld(new THREE.Vector3(0, .3, .3)), height: 1.7, group: g };
     }
+    const g = group(o.x, o.z, o.rot);
     const wood = M(0x6b4e37);
     mesh(new THREE.CylinderGeometry(.16, .22, 8, 8), wood, g, 0, 4, 0);
     box(2.2, .16, .16, wood, g, 0, 7.4, 0);

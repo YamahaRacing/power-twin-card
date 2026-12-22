@@ -161,7 +161,7 @@ Every object has `type`, `id` (unique) and, except polylines, `x`, `z` and `rot`
 | `carport` | `w`, `d`, `h`, `roof` (`flat`, `shed`, `gable`), `pitch`, `color`, `roof_color` |
 | `pv` | `entity`, `mount` (`roof`/`ground`), `rows`, `cols`, `tilt`, `portrait`. Roof: `on` (id of a house, building or carport), `face` (`front`/`back`/`top`), `offset_u`, `offset_v`. Ground: `x`, `z`, `rot`, `stack`, `row_gap`, `height` |
 | `battery` | `entity`, `soc_entity`, `invert` |
-| `grid` | `entity`, `invert`, `style` (`mast`/`box`) |
+| `grid` | `entity`, `invert`, `style`: `mast` (pole with overhead line) or `box` (house connection box; within 2 m of a house or building wall it mounts on that wall) |
 | `heatpump` | `entity` |
 | `wallbox` | `entity`, `car` (bool), `car_color` |
 | `tree` | `kind` (`deciduous`, `conifer`, `blue`, `slim`), `size` |

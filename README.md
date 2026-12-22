@@ -27,7 +27,7 @@ and surfaces. You never write any code; the scene is stored as plain card YAML.
 
 ![Energy panel with statistics and 24 h chart](docs/energy.jpg)
 
-**Configurator**: plan view with handles, properties of the selected object and a live 3D preview.
+**Configurator**: palette, plan view with handles, inspector for the selected object and a live 3D preview.
 
 ![Scene configurator in full screen mode](docs/configurator.jpg)
 
@@ -42,7 +42,7 @@ and surfaces. You never write any code; the scene is stored as plain card YAML.
 - 🔋 **Battery** with state of charge, **heat pump**, **wallbox** with car, **grid** as mast or meter box.
 - ⚡ **Animated power flow**: lines to and from the house; direction and speed follow the live values.
 - 🌗 **Real sun and moon position** from your HA location, **seasons** (grass, snow) and **weather** (clouds, rain, snow, fog, lightning, wind) from a `weather.*` entity.
-- 🧭 **Visual configurator** in the card editor: plan with snap and handles, lot polygon, 3D preview with time and weather simulation, full screen mode.
+- 🧭 **Visual configurator** in the card editor: object palette (pick, then click in the plan), handles to move, size and rotate, lot polygon, inspector with grouped settings, undo and redo, 3D preview with time and weather simulation, full screen mode.
 - 🛋️ **Rooms panel**: tiles for lights, climate, covers and window contacts, with a detail view.
 - 📊 **Energy panel**: live balance plus a 24 h history chart.
 - 🔘 **Bottom menu** with your own buttons: more-info, toggle, navigate, URL, perform-action or `fire-dom-event` (for example to open a browser_mod popup).

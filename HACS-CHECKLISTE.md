@@ -39,7 +39,6 @@ Diese Datei ist eine Arbeitsliste. Vor der Veröffentlichung entweder löschen o
 ## 4. Funktionen, die für v1 bewusst offen sind
 
 - Das 24-h-Diagramm zeigt nur PV, Netz, Speicher und Haus, keine einzelnen Verbraucher.
-- Dach-PV wird nur über Felder verschoben (`offset_u`, `offset_v`), im Plan gibt es dafür keine Griffe.
 - Im Raum-Editor werden mehrere Lampen, Rollläden und Fenster als kommagetrennte Liste eingetragen, ohne Picker pro Eintrag.
 - Die Simulation von Zeit und Wetter wirkt nur in der Vorschau des Editors und wird nicht gespeichert.
 - Beschriftungen: Gibt es keinen Platz, werden sie ausgeblendet. Bei sehr vollen Szenen braucht das noch Feinschliff.

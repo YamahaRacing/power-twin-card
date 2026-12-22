@@ -21,7 +21,29 @@ const P = {
   car: 'M4 16.5V12l2-5h12l2 5v4.5M4 16.5h16M7 16.5V19M17 16.5V19M4 12h16',
   expand: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5', back: 'M15 5l-7 7 7 7', trash: 'M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13',
   copy: 'M8 8h11v12H8zM5 16V4h11',
+  building: 'M3.5 20V9.5L12 5l8.5 4.5V20M7 20v-7h10v7M7 16.5h10',
+  carport: 'M2.5 9.5 21.5 6.5M5 9.2V20M19 7V20M8.5 20v-3l1-2.5h5l1 2.5v3M8.5 17h7',
+  pv: 'M5.5 5h13L21 18H3zM9.5 5 8.5 18M14.5 5l1 13M4.2 11.5h15.6',
+  wallbox: 'M5.5 3.5h8v17h-8zM8 7.5h3M13.5 12h1.5a2 2 0 0 1 2 2v3.3a1.6 1.6 0 0 0 3.2 0V9l-2-2',
+  tree: 'M12 21v-5M12 3a5 5 0 0 0-4.7 6.7A3.6 3.6 0 0 0 9 16h6a3.6 3.6 0 0 0 1.7-6.3A5 5 0 0 0 12 3z',
+  hedge: 'M3 19v-7a3 3 0 0 1 6-.5 3 3 0 0 1 6 0 3 3 0 0 1 6 .5v7zM9 14v5M15 14v5',
+  path: 'M8.5 3c-3.5 5 5.5 8 2 13-1 1.5-1.8 3-2 5M15.5 3c-3.5 5 5.5 8 2 13-1 1.5-1.8 3-2 5',
+  area: 'M4 7.5 12 4l8 3.5v9L12 20l-8-3.5zM9 10.5h.01M15 10.5h.01M12 14h.01',
+  lot: 'M4 6.5 14 4l6 4.5L18 19 6 20z',
+  undo: 'M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3', redo: 'M15 14l5-5-5-5M20 9H10a6 6 0 0 0 0 12h3',
+  magnet: 'M6 3.5v8.5a6 6 0 0 0 12 0V3.5h-4V12a2 2 0 0 1-4 0V3.5zM6 7.5h4M14 7.5h4',
+  fit: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5M9.5 9.5h5v5h-5z',
+  collapse: 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5',
+  cube: 'M12 3 4 7.5v9L12 21l8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9',
+  plan: 'M4 4h16v16H4zM4 10.5h7V4M11 14.5V20M15 10.5h5',
+  split: 'M4 4h16v16H4zM4 12h16',
+  moon: 'M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z',
+  info: 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM12 11v5.5M12 7.6v.2',
+  chev: 'M9 6l6 6-6 6',
+  r_gable: 'M3 12.5 12 5l9 7.5M5.5 12v7.5h13V12', r_hip: 'M3 12.5 7.5 6h9l4.5 6.5M5.5 12.5v7h13v-7',
+  r_shed: 'M3 12 21 6.5M5.5 11.5v8h13V7.5', r_flat: 'M3 9h18M5.5 9v10.5h13V9', r_pyramid: 'M3 12.5 12 4l9 8.5M12 4v8.5M5.5 12.5v7h13v-7',
 };
+export const iconPath = name => P[name] || P.dot;
 export function svgIcon(name, cls = '') {
   const d = P[name] || P.dot;
   return `<svg class="ico ${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;

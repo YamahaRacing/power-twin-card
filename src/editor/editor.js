@@ -131,7 +131,7 @@ const CSS = `
 .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--divider-color, #d5d9e0); margin-bottom: 12px; }
 .tabs button { font: inherit; font-size: 14px; border: 0; background: transparent; padding: 9px 12px; cursor: pointer; color: var(--secondary-text-color, #667); border-bottom: 2px solid transparent; margin-bottom: -1px; }
 .tabs button.on { color: var(--primary-color, #0284c7); border-bottom-color: var(--primary-color, #0284c7); font-weight: 600; }
-.item { border: 1px solid var(--divider-color, #d5d9e0); border-radius: 12px; padding: 8px 12px 2px; margin-bottom: 10px; }
+.item { border: 1px solid var(--divider-color, #d5d9e0); border-radius: 12px; padding: 8px 12px 12px; margin-bottom: 10px; }
 .ih { display: flex; align-items: center; gap: 4px; margin-bottom: 8px; } .ih .sp { flex: 1; }
 .ih button, .add { border: 0; background: transparent; cursor: pointer; padding: 5px; border-radius: 7px; color: inherit; font: inherit; display: inline-flex; align-items: center; gap: 4px; }
 .ih button:hover, .add:hover { background: rgba(0,0,0,.07); }

@@ -156,6 +156,8 @@ export class TwinScene {
     this.size = [w, h]; const a = w / h, sp = this.spread ? Math.max(this.spread.w, this.spread.d) : 40;
     const halfH = Math.max(sp * .45, sp * .62 / a);
     Object.assign(this.cam, { left: -halfH * a, right: halfH * a, top: halfH, bottom: -halfH }); this.cam.updateProjectionMatrix();
+    // opt.maxPixels keeps the drawing buffer affordable on very large screens (the editor preview on a 4K display)
+    if (this.opt.maxPixels && !this.low) { const base = Math.min(devicePixelRatio, 2), pr = Math.max(.6, Math.min(base, Math.sqrt(this.opt.maxPixels / (w * h)))); if (Math.abs(pr - this.renderer.getPixelRatio()) > .02) { this.renderer.setPixelRatio(pr); if (this.composer) this.composer.setPixelRatio(pr); } }
     this.renderer.setSize(w, h, false); if (this.composer) this.composer.setSize(w, h);
     if (this.tiltH) { this.tiltH.uniforms.h.value = TILT / w; this.tiltV.uniforms.v.value = TILT / h; }
     for (const l of this.labels || []) { l.w = 0; l.h = 0; l.sig = ''; }

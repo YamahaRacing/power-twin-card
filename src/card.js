@@ -35,7 +35,7 @@ export class PowerTwinCard extends HTMLElement {
     this._config = { ...config };
     if (!this._built) this._build();
     this.style.setProperty('--pt-height', config.height || '');
-    if (this._twin && prevScene !== JSON.stringify(config.scene)) this._twin.setConfig(config.scene || {});
+    if (this._twin && prevScene !== JSON.stringify(config.scene)) { if (window.__ptCover && window.__ptCover.full > 0) this._lateScene = config.scene || {}; else this._twin.setConfig(config.scene || {}); }
     this._renderMenu(); this._update(true);
   }
   set hass(h) {
@@ -57,8 +57,21 @@ export class PowerTwinCard extends HTMLElement {
     this.toggleAttribute('dialog', dlg);
     this._connected();
   }
-  _connected() { if (this._twin) this._twin.start(); this._tick = setInterval(() => this._clock(), 10000); this._clock(); }
-  disconnectedCallback() { if (this._twin) this._twin.stop(); clearInterval(this._tick); }
+  _connected() {
+    this._onCover = () => this._run(); window.addEventListener('power-twin-cover', this._onCover);
+    this._run(); this._tick = setInterval(() => this._clock(), 10000); this._clock();
+  }
+  disconnectedCallback() { window.removeEventListener('power-twin-cover', this._onCover); if (this._twin) this._twin.stop(); clearInterval(this._tick); }
+  /** True while a configurator hides this card: in full screen every card, in Home Assistant's dialog the dashboard cards behind it. */
+  get _covered() { const c = window.__ptCover; return !!c && (c.full > 0 || (c.dialog > 0 && !this.hasAttribute('dialog'))); }
+  /** Renders only while connected, on screen and not covered; a scene change that came in while covered is built when the card shows again. */
+  _run() {
+    if (!this._twin) return;
+    if (this.isConnected && this._seen !== false && !this._covered) {
+      if (this._lateScene) { this._twin.setConfig(this._lateScene); this._lateScene = null; }
+      this._twin.start();
+    } else this._twin.stop();
+  }
 
   get _l() { return lang(this._config, this._hass); }
   get _t() { return tr(this._l); }
@@ -81,11 +94,11 @@ export class PowerTwinCard extends HTMLElement {
     });
     this._twin.setConfig(this._config.scene || {});
     if (this._hass) this._twin.setLocation(this._hass.config?.latitude, this._hass.config?.longitude);
-    if (this.isConnected) this._twin.start();
+    this._run();
     this.$('.rail').addEventListener('click', e => { const row = e.target.closest('.row[data-ent]'); if (row) fireEvent(this, 'hass-more-info', { entityId: row.dataset.ent }); });
     this.$('.menu').addEventListener('click', e => this._menuClick(e));
     // pause rendering while the card is off screen
-    this._io = new IntersectionObserver(es => { for (const e of es) e.isIntersecting && this.isConnected ? this._twin.start() : this._twin.stop(); });
+    this._io = new IntersectionObserver(es => { for (const e of es) this._seen = e.isIntersecting; this._run(); });
     this._io.observe(this);
     // the rail of the narrow layout sits above the menu, whatever its height
     this._ro = new ResizeObserver(() => { const m = this.$('.menu'); this.style.setProperty('--pt-menu-h', (m.hidden ? 0 : m.offsetHeight) + 'px'); });

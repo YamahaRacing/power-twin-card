@@ -44,6 +44,8 @@ export class PtSceneEditor extends HTMLElement {
   sn(v, s = .25) { const k = this.snapOn ? s : .05; return Math.round(v / k) * k; }
 
   connectedCallback() {
+    // in Home Assistant's card dialog the dashboard cards behind it need not keep rendering
+    { let n = this, dlg = false; for (let i = 0; n && i < 40; i++) { if (n.localName === 'hui-dialog-edit-card') { dlg = true; break; } n = n.parentNode || n.host; } this.cover('dialog', dlg); }
     if (this.inited) { if (this.twin && this.mode !== 'plan') this.twin.start(); return; }
     this.inited = true;
     const t = this.t, tb = (act, icon, cls = '', label = '') => `<button class="tb ${cls}" data-act="${act}" title="${esc(t(act))}" aria-label="${esc(t(act))}">${svgIcon(icon)}${label}</button>`;
@@ -92,13 +94,19 @@ export class PtSceneEditor extends HTMLElement {
     { const d = new Date(); hour.value = d.getHours() + d.getMinutes() / 60; } showHour();
     new ResizeObserver(() => { this.root.classList.toggle('wide', this.root.clientWidth >= 900); if (this.view) this.draw(); }).observe(this.root);
     new ResizeObserver(() => { if (this.view) this.draw(); }).observe($('.pv'));
-    this.twin = new TwinScene($('.pt-stage'), { quality: 'normal', tilt: false, idleSway: false, focusOnTap: false, az: 35, pol: 55,
+    this.twin = new TwinScene($('.pt-stage'), { quality: 'normal', tilt: false, idleSway: false, focusOnTap: false, az: 35, pol: 55, maxPixels: 3e6,
       onPick: id => { if (id) this.select(id); },
       formatLabel: o => this.previewLabel(o) });
     if (this._scene) { this.fitView(); this.draw(); this.renderProps(); this.previewNow(); }
     this.syncBar(); this.twin.start();
   }
-  disconnectedCallback() { if (this._overlay) this.toggleFull(); if (this.twin) this.twin.stop(); }
+  disconnectedCallback() { if (this._overlay) this.toggleFull(); this.cover('dialog', false); if (this.twin) this.twin.stop(); }
+  /** Tells the cards on the page that a configurator hides them, so they stop rendering (see card.js, _covered). */
+  cover(kind, on) {
+    const c = window.__ptCover || (window.__ptCover = { full: 0, dialog: 0 }), k = '_cov_' + kind;
+    if (!!this[k] === on) return; this[k] = on; c[kind] = Math.max(0, c[kind] + (on ? 1 : -1));
+    window.dispatchEvent(new CustomEvent('power-twin-cover'));
+  }
 
   // --------------------------------------------------------------- tool bar
   act(a) {
@@ -617,7 +625,7 @@ export class PtSceneEditor extends HTMLElement {
   toggleFull() {
     // Home Assistant's dialog sits in the browser's top layer, so the editor stays where it is and joins that layer as a popover
     const on = !this._overlay;
-    this._overlay = on; this.classList.toggle('full', on);
+    this._overlay = on; this.classList.toggle('full', on); this.cover('full', on);
     try {
       if (on) { this.setAttribute('popover', 'manual'); this.showPopover && this.showPopover(); }
       else { if (this.matches(':popover-open')) this.hidePopover(); this.removeAttribute('popover'); }

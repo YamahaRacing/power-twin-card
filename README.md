@@ -16,7 +16,7 @@ and surfaces. You never write any code; the scene is stored as plain card YAML.
 
 ![45 second tour: live power flow, day and night, weather, the configurator and your own menu buttons](docs/tour.gif)
 
-The same tour as a [sharper video](docs/tour.mp4) (4.5 MB).
+The same tour as a [sharper video](docs/tour.mp4) (6.5 MB).
 
 ### How the configurator works
 
@@ -270,9 +270,9 @@ installed Chrome (set `CHROME` to its path if it is not in the default place):
 
 ```bash
 node tools/shots.mjs               # docs/*.jpg
-node tools/record.mjs frames       # numbered frames of tools/tour.js, then:
-# node tools/record.mjs frames 1280 800 12 editor   records tools/tour-editor.mjs instead
-ffmpeg -framerate 12.5 -i frames/f%05d.jpg -c:v libx264 -pix_fmt yuv420p -crf 26 docs/tour.mp4
+node tools/record.mjs out 1280 720 30 card      # out/tour.webm from tools/tour.js
+node tools/record.mjs out 1280 800 30 editor    # out/tour.webm from tools/tour-editor.mjs
+ffmpeg -i out/tour.webm -c:v libx264 -pix_fmt yuv420p -crf 25 docs/tour.mp4
 ```
 
 ## License

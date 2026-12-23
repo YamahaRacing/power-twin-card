@@ -1,9 +1,9 @@
-// Records the README clip: opens the demo in the installed Chrome, runs tools/tour.js and saves numbered frames.
+// Records the README clips: opens the demo in the installed Chrome, runs a tour and saves it as out-dir/tour.webm (needs ffmpeg on the PATH).
 //   npm run build && python -m http.server 8772        (in another terminal)
 //   node tools/record.mjs out-dir [width height fps tour]      tour: card (default) or editor
-// Then turn the frames into docs/tour.mp4 and docs/tour.gif with ffmpeg (see README, Development).
+// Then turn the recording into docs/*.mp4 and docs/*.gif with ffmpeg (see README, Development).
 import puppeteer from 'puppeteer-core';
-import { readFileSync, mkdirSync, writeFileSync } from 'node:fs';
+import { readFileSync, mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const [out = 'frames', W = '1280', H = '720', FPS = '12', TOUR = 'card'] = process.argv.slice(2);
@@ -31,13 +31,10 @@ if (TOUR === 'editor') {
   await new Promise(r => setTimeout(r, 2500));
   page.evaluate(() => window.runTour()).then(() => { done = true; });
 }
-const t0 = Date.now(), times = []; let n = 0;
-while (!done) {
-  const due = t0 + n * 1000 / +FPS, wait = due - Date.now(); if (wait > 0) await new Promise(r => setTimeout(r, wait));
-  await page.screenshot({ path: `${out}/f${String(n).padStart(5, '0')}.jpg`, type: 'jpeg', quality: 92 });
-  times.push(Date.now() - t0); n++;
-  if (n > 2000) break;
-}
-writeFileSync(`${out}/times.json`, JSON.stringify(times));
-console.log(`${n} frames in ${((Date.now() - t0) / 1000).toFixed(1)} s, mean ${(n / ((Date.now() - t0) / 1000)).toFixed(1)} fps`);
+// the browser's own screencast: every composited frame, so motion is as smooth as it was on screen
+const rec = await page.screencast({ path: `${out}/tour.webm` });
+const t0 = Date.now();
+while (!done) await new Promise(r => setTimeout(r, 200));
+await rec.stop();
+console.log(`recorded ${((Date.now() - t0) / 1000).toFixed(1)} s to ${out}/tour.webm`);
 await browser.close();

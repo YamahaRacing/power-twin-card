@@ -1,6 +1,6 @@
 {
   "name": "power-twin-card",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Live digital twin of your house and property for Home Assistant: a 3D scene with power flows, your own menu buttons and a visual property configurator.",
   "private": true,
   "license": "MIT",

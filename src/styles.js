@@ -66,11 +66,14 @@ ${SCENE_CSS}
 .row:not([data-ent]) { cursor: default; } .row:not([data-ent]):hover { background: none; }
 .hint { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 14px 18px; text-align: center; color: var(--dim); }
 @container (max-width: 640px) {
-  .rail { top: auto; bottom: calc(22px + var(--pt-menu-h, 62px)); left: 12px; right: 12px; width: auto; flex-direction: row; overflow-x: auto; padding: 4px; scrollbar-width: none; }
+  .rail { top: auto; bottom: calc(22px + var(--pt-menu-h, 62px)); left: 12px; right: 12px; width: auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 4px; padding: 4px; }
+  .row .tx b, .row .tx span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .rail .share { display: none; }
-  .row { padding: 5px 7px; gap: 7px; flex: none; } .row .ic { width: 26px; height: 26px; }
+  .row { padding: 5px 7px; gap: 7px; min-width: 0; } .row .ic { width: 26px; height: 26px; }
   .brand h1 { font-size: 16px; } .clock .t { font-size: 18px; }
   .nomenu .rail { bottom: 12px; }
+  .pt-lab .cap { font-size: 9px; letter-spacing: .12em; } .pt-lab .val b { font-size: 19px; } .pt-lab .val u { font-size: 11px; margin-left: 3px; } .pt-lab .val i { font-size: 9.5px; }
+  .pt-lab::before { inset: -10px -18px -10px -14px; }
   .brand { width: auto; max-width: 60%; }
 }
 `;

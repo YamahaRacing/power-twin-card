@@ -18,6 +18,14 @@ and surfaces. You never write any code; the scene is stored as plain card YAML.
 
 The same tour as a [sharper video](docs/tour.mp4) (4.5 MB).
 
+### How the configurator works
+
+Place, drag, resize and rotate objects, put PV on a roof and pick its sensor, arrange windows, shape the lot and preview time and weather:
+
+![Tour of the configurator: placing a building, handles, inspector, PV with a sensor, windows, lot outline, time and weather, 3D view](docs/tour-editor.gif)
+
+Also as a [sharper video](docs/tour-editor.mp4).
+
 ![Power Twin at daytime: house, garage, carport, three PV arrays and live power flow](docs/card-day.jpg)
 
 <details>
@@ -263,6 +271,7 @@ installed Chrome (set `CHROME` to its path if it is not in the default place):
 ```bash
 node tools/shots.mjs               # docs/*.jpg
 node tools/record.mjs frames       # numbered frames of tools/tour.js, then:
+# node tools/record.mjs frames 1280 800 12 editor   records tools/tour-editor.mjs instead
 ffmpeg -framerate 12.5 -i frames/f%05d.jpg -c:v libx264 -pix_fmt yuv420p -crf 26 docs/tour.mp4
 ```
 

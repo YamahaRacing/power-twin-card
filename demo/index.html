@@ -29,10 +29,12 @@
   const Q = new URLSearchParams(location.search);
   let lang = Q.get('lang') || 'en';
   // ?hour=12.5 shows a fixed time of day (values and light), ?weather=rainy a fixed weather
-  const fixedHour = Q.has('hour') ? +Q.get('hour') : null;
+  let fixedHour = Q.has('hour') ? +Q.get('hour') : null;
   const when = () => { const d = new Date(); if (fixedHour != null) d.setHours(Math.floor(fixedHour), Math.round(fixedHour % 1 * 60)); return d; };
   const card = document.querySelector('power-twin-card'), main = document.querySelector('main'), edBox = document.querySelector('.ed');
   let hass = createHass(lang), config = demoConfig(lang), editor = null;
+  // ?tour: the bare card for the README clip, without the optional header and with the labels the balance rail already covers switched off
+  if (Q.has('tour')) { delete config.header; for (const o of config.scene.objects) if (o.type === 'house' || o.type === 'grid') o.label = false; }
   card.setConfig(config); card.hass = hass;
   hass._on(h => { hass = h; card.hass = h; if (editor) editor.hass = h; });
   setInterval(() => { simulate(when()); hass._bump(); }, 2000);
@@ -57,7 +59,9 @@
     }
   };
   if (new URLSearchParams(location.search).has('edit')) document.getElementById('edit').click();
-  window.demo = { get card() { return card; }, get editor() { return editor; }, get config() { return config; } };
+  window.demo = { get card() { return card; }, get editor() { return editor; }, get config() { return config; },
+    /** Fixed time of day and weather for light and simulated values (used by tools/tour.js). */
+    setTime(h, weather) { fixedHour = h; simulate(when()); hass._bump(); card._twin.setSim({ hour: h, ...(weather !== undefined ? { weather } : {}) }); } };
 </script>
 </body>
 </html>

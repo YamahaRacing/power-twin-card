@@ -1,12 +1,12 @@
 # Offene Punkte bis zum HACS-Standardkatalog
 
-Stand: 22.12.2026, Version 0.1.0. Bisher nur lokal: kein Commit, kein Push, keine Veröffentlichung.
+Stand: 23.12.2026, Version 0.1.0. Lokal committet, kein Remote, kein Push, keine Veröffentlichung.
 
 Diese Datei ist eine Arbeitsliste. Vor der Veröffentlichung entweder löschen oder in `.gitignore` aufnehmen.
 
 ## 1. Bevor das Repository öffentlich wird
 
-- [ ] Commit freigeben („Ja, committen“).
+- [x] Commit freigeben („Ja, committen“).
 - [ ] Öffentliches GitHub-Repository `YamahaRacing/power-twin-card` anlegen (nur mit deinem OK) und pushen.
 - [ ] Beschreibung setzen, z. B. „Live 3D digital twin of your house and property with power flow, for Home Assistant“.
 - [ ] Topics setzen: `home-assistant`, `hacs`, `lovelace`, `custom-card`, `threejs`, `energy`, `digital-twin`.
@@ -15,16 +15,15 @@ Diese Datei ist eine Arbeitsliste. Vor der Veröffentlichung entweder löschen o
 - [ ] Ersten Release erzeugen: `git tag v0.1.0` und `git push --tags`. Die Aktion `release.yml` baut die Karte und hängt `power-twin-card.js` an.
 - [ ] Version in `package.json` vor jedem Tag hochzählen. `__VERSION__` im Bündel kommt von dort.
 
-## 2. In einem echten Home Assistant testen (bisher nur in der Demo-Vorschau)
+## 2. In einem echten Home Assistant testen (am PC als von Hand angelegte Ressource geprüft, Stand 23.12.)
 
 - [ ] Installation als HACS-Custom-Repository, Kategorie Dashboard. Danach prüfen, ob HACS die Ressource selbst anlegt.
 - [ ] Kartenauswahl: `getStubConfig` mit echten Sensoren, damit `guessEntities` passende Treffer findet.
-- [ ] Visueller Editor im HA-Dialog:
+- [x] Visueller Editor im HA-Dialog (Speichern dort noch nicht ausprobiert):
   - Entity- und Icon-Picker laden (Trick über `loadCardHelpers`)
   - Vollbild des Konfigurators über dem Dialog
   - Tastatur und Scrollen im Dialog
-- [ ] Verlauf über den Recorder (`history/history_during_period`) mit echten Sensoren, auch mit kW-Sensoren.
-- [ ] Aktionen ausprobieren: more-info, toggle, navigate, perform-action und browser_mod-Popup.
+- [ ] Aktionen ausprobieren: more-info und navigate geprüft; offen sind toggle, perform-action und browser_mod-Popup.
 - [ ] Leistung auf Tablet und Handy: Bildrate, Akku, automatisches Absenken der Qualität. Rechne mit hoher GPU-Last auf schwachen Geräten.
 - [ ] Hell- und Dunkel-Thema von HA sowie Ansicht im Panel-Modus und als normale Karte.
 - [ ] Südhalbkugel und `north` ungleich 0: Stimmt der Sonnenstand?
@@ -38,12 +37,10 @@ Diese Datei ist eine Arbeitsliste. Vor der Veröffentlichung entweder löschen o
 
 ## 4. Funktionen, die für v1 bewusst offen sind
 
-- Das 24-h-Diagramm zeigt nur PV, Netz, Speicher und Haus, keine einzelnen Verbraucher.
-- Im Raum-Editor werden mehrere Lampen, Rollläden und Fenster als kommagetrennte Liste eingetragen, ohne Picker pro Eintrag.
+- Die Karte bringt keine eigenen Panels mit (Räume, Verlauf). Dafür gibt es die frei belegbaren Menü-Buttons.
 - Die Simulation von Zeit und Wetter wirkt nur in der Vorschau des Editors und wird nicht gespeichert.
 - Beschriftungen: Gibt es keinen Platz, werden sie ausgeblendet. Bei sehr vollen Szenen braucht das noch Feinschliff.
 - Keine eigenen Schriften, nur die Schrift des HA-Themes. Die Icons sind eigene SVGs, mit `mdi:` über `ha-icon`.
-- Ein animiertes GIF für die README wäre gut, z. B. Tag→Nacht oder die Arbeit im Konfigurator.
 - Es gibt keine automatischen Tests, nur den Build und die Demo.
 - Weitere Objekttypen denkbar: Zaun, Pool, zweites Haus mit eigener Hausleistung, mehrere Netzanschlüsse.
 

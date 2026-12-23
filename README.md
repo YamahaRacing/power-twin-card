@@ -14,6 +14,10 @@ Your own property is drawn in a **visual configurator** inside the card editor.
 Drag buildings, rotate them, edit the lot outline and add trees, hedges, paths
 and surfaces. You never write any code; the scene is stored as plain card YAML.
 
+![45 second tour: live power flow, day and night, weather, the configurator and your own menu buttons](docs/tour.gif)
+
+The same tour as a [sharper video](docs/tour.mp4) (4.5 MB).
+
 ![Power Twin at daytime: house, garage, carport, three PV arrays and live power flow](docs/card-day.jpg)
 
 <details>
@@ -252,6 +256,15 @@ python -m http.server 8772
 
 Demo URL parameters: `?lang=de`, `?edit` (opens the editor), `?hour=21`,
 `?weather=snowy` (also `rainy`, `fog`, `windy` for a storm, `lightning-rainy` for a thunderstorm, `cloudy`, …).
+
+The screenshots and the tour in `docs/` are recorded from that demo with the
+installed Chrome (set `CHROME` to its path if it is not in the default place):
+
+```bash
+node tools/shots.mjs               # docs/*.jpg
+node tools/record.mjs frames       # numbered frames of tools/tour.js, then:
+ffmpeg -framerate 12.5 -i frames/f%05d.jpg -c:v libx264 -pix_fmt yuv420p -crf 26 docs/tour.mp4
+```
 
 ## License
 

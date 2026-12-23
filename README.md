@@ -71,6 +71,17 @@ HACS adds the resource automatically. If it does not, add it under
 **Settings → Dashboards → ⋮ → Resources**:
 URL `/hacsfiles/power-twin-card/power-twin-card.js`, type **JavaScript Module**.
 
+### Marketplace (custom repository)
+
+On Home Assistant installations that have the built-in **Marketplace** instead
+of HACS, the steps are the same: add
+`https://github.com/YamahaRacing/power-twin-card` as a custom repository with
+the category for dashboard plugins, then install **Power Twin** and reload the
+browser. The Marketplace stores the file under
+`config/www/community/power-twin-card/` and adds the resource
+`/local/community/power-twin-card/power-twin-card.js` itself. Tested with
+Home Assistant 2026.12.3 and release v0.1.1.
+
 ### Manual
 
 1. Download `power-twin-card.js` from the [latest release](https://github.com/YamahaRacing/power-twin-card/releases) and copy it to `config/www/`.

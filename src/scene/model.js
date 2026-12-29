@@ -35,19 +35,53 @@ export function newId(type, objects) {
   return id;
 }
 
+// Values come from YAML that people share and paste, so nothing is trusted: numbers become real numbers, choices
+// are checked against their lists. The plan editor writes these values into SVG markup.
+const has = (o, k) => !!o && Object.prototype.hasOwnProperty.call(o, k);
+const NUMS = ['x', 'z', 'rot', 'w', 'd', 'h', 'floors', 'pitch', 'overhang', 'size', 'width', 'height', 'rows', 'cols', 'tilt', 'offset_u', 'offset_v', 'stack', 'row_gap'];
+const CHOICES = { roof: ROOFS, surface: SURFACES, kind: TREE_KINDS, mount: ['roof', 'ground'], face: SIDES, style: ['mast', 'box'], door: [...SIDES, 'none'], door_type: ['door', 'garage'] };
+/** A finite number, or the fallback. */
+export function num(v, fallback = 0) {
+  const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN;
+  return Number.isFinite(n) ? n : fallback;
+}
+/** Same for the number fields of a stored object, in place: numeric text becomes a number, anything else is removed so the default applies. */
+export function fixNumbers(o) {
+  for (const k of NUMS) if (o[k] != null && !(typeof o[k] === 'number' && Number.isFinite(o[k]))) { const v = num(o[k], NaN); if (Number.isFinite(v)) o[k] = v; else delete o[k]; }
+  return o;
+}
+/** A list of [x, z] points with real numbers; anything that is not a pair is dropped. */
+export function cleanPoints(p) {
+  return Array.isArray(p) ? p.filter(q => Array.isArray(q) && q.length >= 2).map(q => [num(q[0]), num(q[1])]) : [];
+}
+/** Windows and doors of a custom list: known side, kind and type, real numbers. Entries without a valid side are dropped. */
+export function cleanOpenings(list) {
+  return (Array.isArray(list) ? list : []).filter(p => p && typeof p === 'object' && SIDES.includes(p.side)).map(p => {
+    const kind = p.kind === 'door' ? 'door' : 'window', type = has(OPENINGS[kind], p.type) ? p.type : kind === 'door' ? 'door' : 'single';
+    const [w, h, y] = OPENINGS[kind][type];
+    return { side: p.side, kind, type, u: num(p.u), y: num(p.y, y), w: num(p.w, w), h: num(p.h, h) };
+  });
+}
+
 /** Fill in defaults without changing the stored config (stored config stays as short as the user wrote it). */
 export function normObject(o) {
-  const d = DEF[o.type] || {};
-  const n = { ...d, x: 0, z: 0, rot: 0, ...o };
-  if (d.windows) n.windows = { ...d.windows, ...(o.windows || {}) };
-  if (!n.id) n.id = `${o.type}_${++uid}`;
+  o = o && typeof o === 'object' ? o : {};
+  const type = TYPES.includes(o.type) ? o.type : 'unknown', d = DEF[type] || {};
+  const n = { ...d, x: 0, z: 0, rot: 0, ...o, type };
+  for (const k of NUMS) if (n[k] != null) n[k] = num(n[k], has(d, k) ? d[k] : 0);
+  for (const k in CHOICES) if (n[k] != null && !CHOICES[k].includes(n[k])) { if (has(d, k)) n[k] = d[k]; else delete n[k]; }
+  if (d.windows) { n.windows = {}; for (const sd of SIDES) n.windows[sd] = num(o.windows && o.windows[sd], d.windows[sd]); }
+  if (d.points) n.points = cleanPoints(o.points);
+  if (Array.isArray(o.openings)) n.openings = cleanOpenings(o.openings);
+  n.id = typeof o.id === 'string' && o.id ? o.id : typeof o.id === 'number' ? String(o.id) : `${type}_${++uid}`;
+  if (n.name != null && typeof n.name !== 'string') n.name = String(n.name);
   return n;
 }
 
 export function normScene(s) {
-  s = s || {};
-  const lot = Array.isArray(s.lot) && s.lot.length >= 3 ? s.lot : [[-20, -15], [20, -15], [20, 15], [-20, 15]];
-  return { north: +s.north || 0, lot, objects: (s.objects || []).map(normObject), ground: s.ground || {} };
+  s = s && typeof s === 'object' ? s : {};
+  const pts = cleanPoints(s.lot), lot = pts.length >= 3 ? pts : [[-20, -15], [20, -15], [20, 15], [-20, 15]];
+  return { north: num(s.north), lot, objects: (Array.isArray(s.objects) ? s.objects : []).filter(o => o && typeof o === 'object').map(normObject), ground: s.ground && typeof s.ground === 'object' ? s.ground : {} };
 }
 
 /** Default size per window and door type: [w, h, y] with y = bottom edge above the ground floor level. */

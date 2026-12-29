@@ -12,7 +12,7 @@ const opts = {
   outfile: 'dist/power-twin-card.js',
   define: { __VERSION__: JSON.stringify(pkg.version) },
   banner: { js: `/* Power Twin Card ${pkg.version} - MIT License - includes three.js (MIT) */` },
-  legalComments: 'none',
+  legalComments: 'eof',
 };
 if (process.argv.includes('--watch')) {
   const ctx = await esbuild.context(opts);

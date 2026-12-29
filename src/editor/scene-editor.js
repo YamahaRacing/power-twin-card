@@ -1,7 +1,7 @@
 // <pt-scene-editor>: property configurator. A tool bar, an object palette, a 2D plan to draw the lot and place objects,
 // an inspector and a live 3D preview. Emits "scene-changed" with the complete scene config; all of it is configuration.
 import { TwinScene } from '../scene/twin-scene.js';
-import { normObject, makeObject, footprint, toPlan, fromPlan, bounds, autoOpenings, facadeSize, POLY_TYPES, FLOW_TYPES, MODULE, OPENINGS, SIDES, FLOOR_H } from '../scene/model.js';
+import { normObject, makeObject, footprint, toPlan, fromPlan, bounds, autoOpenings, facadeSize, cleanPoints, cleanOpenings, fixNumbers, POLY_TYPES, FLOW_TYPES, MODULE, OPENINGS, SIDES, FLOOR_H } from '../scene/model.js';
 import { SCENE_CSS } from '../styles.js';
 import { tr, fmtW } from '../i18n.js';
 import { svgIcon, iconPath, escapeHtml as esc } from '../icons.js';
@@ -19,7 +19,7 @@ const clone = o => JSON.parse(JSON.stringify(o || {}));
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 const pts = a => a.map(p => p.join(',')).join(' ');
 const glyph = name => `<svg viewBox="0 0 24 24"><path d="${iconPath(name)}"/></svg>`;
-const chip = (type, cls = '') => `<i class="chip ${cls}" style="--c:${TCOL[type] || '#64748b'}">${svgIcon(TICON[type] || type)}</i>`;
+const chip = (type, cls = '') => { const ok = Object.keys(TCOL).includes(type); return `<i class="chip ${cls}" style="--c:${ok ? TCOL[type] : '#64748b'}">${svgIcon(ok && TICON[type] ? TICON[type] : 'dot')}</i>`; };
 
 export class PtSceneEditor extends HTMLElement {
   constructor() {
@@ -27,14 +27,24 @@ export class PtSceneEditor extends HTMLElement {
     this.sel = null; this.uiLang = 'en'; this._scene = null; this.view = null; this.sim = { hour: null, weather: null };
     this.arm = null; this.ghost = null; this.hover = null; this.snapOn = true; this.mode = 'split'; this.hist = []; this.hi = 0; this._closed = new Set();
   }
+  /** The scene is YAML that may be pasted from somewhere else: points and openings become real numbers and known choices before anything is drawn or dragged. */
+  sanitize() {
+    const s = this._scene = this._scene && typeof this._scene === 'object' ? this._scene : {};
+    s.lot = cleanPoints(s.lot); if (s.lot.length < 3) s.lot = clone(DEF_LOT);
+    s.objects = (Array.isArray(s.objects) ? s.objects : []).filter(o => o && typeof o === 'object');
+    for (const o of s.objects) {
+      fixNumbers(o);
+      if (o.points != null || POLY_TYPES.includes(o.type)) o.points = cleanPoints(o.points);
+      if (o.openings != null) { if (Array.isArray(o.openings)) o.openings = cleanOpenings(o.openings); else delete o.openings; }
+    }
+  }
   set hass(h) { this._hass = h; if (this.twin && this._scene) this._previewValues(); if (this.inited && !this._propsRendered) this.renderProps(); }
   get hass() { return this._hass; }
   set scene(s) {
     const js = JSON.stringify(s || {});
     if (js === this._lastJson) return;
     this._lastJson = js; this._scene = clone(s);
-    if (!Array.isArray(this._scene.lot) || this._scene.lot.length < 3) this._scene.lot = clone(DEF_LOT);
-    if (!Array.isArray(this._scene.objects)) this._scene.objects = [];
+    this.sanitize();
     if (this.sel && this.sel !== 'lot' && !this._scene.objects.some(o => o.id === this.sel)) this.sel = null;
     this.hist = [JSON.stringify(this._scene)]; this.hi = 0;
     if (this.inited) { this.fitView(); this.draw(); this.renderProps(); this.previewNow(); this.syncBar(); }
@@ -193,7 +203,7 @@ export class PtSceneEditor extends HTMLElement {
   }
   step(d) {
     const i = this.hi + d; if (i < 0 || i >= this.hist.length) return;
-    this.hi = i; this._scene = JSON.parse(this.hist[i]);
+    this.hi = i; this._scene = JSON.parse(this.hist[i]); this.sanitize();
     if (this.sel && this.sel !== 'lot' && !this.obj(this.sel)) this.sel = null;
     this.draw(); this.renderProps(); this.emit(); this.previewNow(); this.syncBar();
   }
@@ -446,7 +456,7 @@ export class PtSceneEditor extends HTMLElement {
         ob.insertAdjacentHTML('beforeend', `<div class="gt">${esc(t(g))}</div>` + list.map(o => {
           const st = o.entity && h && h.states[o.entity], flow = FLOW_TYPES[o.type];
           const val = st ? fmtW(watts(st) || 0, this.uiLang) : flow && !o.entity ? `<span class="warn">${esc(t('no_sensor'))}</span>`
-            : o.type === 'tree' ? esc(t('k_' + (o.kind || 'deciduous'))) : o.type === 'path' || o.type === 'area' ? esc(t('s_' + (o.surface || 'paving'))) : '';
+            : o.type === 'tree' ? esc(t('k_' + normObject(o).kind)) : o.type === 'path' || o.type === 'area' ? esc(t('s_' + normObject(o).surface)) : '';
           return `<button class="row" data-sel="${esc(o.id)}">${chip(o.type, 'sm')}<span class="rn">${esc(o.name || t('t_' + o.type))}</span><span class="rv">${val}</span>${svgIcon('chev')}</button>`;
         }).join(''));
       }
@@ -498,7 +508,7 @@ export class PtSceneEditor extends HTMLElement {
       for (let f = 1; f < Math.max(1, o.floors); f++) parts.push(`<line class="ffl" x1="${-len / 2}" x2="${len / 2}" y1="${-f * FLOOR_H}" y2="${-f * FLOOR_H}"/>`);
       L.forEach((p, i) => {
         if (p.side !== this.fside) return;
-        const x = p.u - p.w / 2, y = -(p.y || 0) - p.h, cls = `op ${p.kind === 'door' ? 'od ' + p.type : 'ow'} ${this.fsel === i ? 'sel' : ''}`;
+        const x = p.u - p.w / 2, y = -(p.y || 0) - p.h, cls = `op ${p.kind === 'door' ? 'od ' + (Object.keys(OPENINGS.door).includes(p.type) ? p.type : 'door') : 'ow'} ${this.fsel === i ? 'sel' : ''}`;
         let g = p.type === 'round' ? `<circle cx="${p.u}" cy="${y + p.h / 2}" r="${Math.min(p.w, p.h) / 2}"/>` : `<rect x="${x}" y="${y}" width="${p.w}" height="${p.h}" rx=".04"/>`;
         if (p.type === 'double' || p.type === 'patio') g += `<line x1="${p.u}" x2="${p.u}" y1="${y}" y2="${y + p.h}"/>`;
         if (p.type === 'garage') for (let j = 1; j < 4; j++) g += `<line x1="${x}" x2="${x + p.w}" y1="${y + p.h * j / 4}" y2="${y + p.h * j / 4}"/>`;

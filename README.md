@@ -61,11 +61,14 @@ Also as a [sharper video](docs/tour-editor.mp4).
 
 ## Installation
 
-### HACS (custom repository)
+### HACS
 
-1. Open **HACS → ⋮ → Custom repositories**.
-2. Add `https://github.com/YamahaRacing/power-twin-card` with category **Dashboard**.
-3. Install **Power Twin** and reload the browser.
+1. Open **HACS** and search for **Power Twin**.
+2. Download it and reload the browser.
+
+If the card is not listed there yet, add it as a custom repository first:
+**HACS → ⋮ → Custom repositories**, URL
+`https://github.com/YamahaRacing/power-twin-card`, category **Dashboard**.
 
 HACS adds the resource automatically. If it does not, add it under
 **Settings → Dashboards → ⋮ → Resources**:
@@ -205,6 +208,7 @@ openings:
 
 `u` is the horizontal position seen from outside (0 = middle of the facade), `y` the bottom edge above the ground floor, both in metres.
 Window types: `single`, `double`, `pano`, `round`. Door types: `door`, `patio`, `garage`.
+Other types fall back to `single` and `door`, and values that are not numbers fall back to the default size.
 
 ### Menu
 
